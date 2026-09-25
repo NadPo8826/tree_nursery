@@ -23,3 +23,4 @@ Working style and engineering standards for this project. These apply to every t
 - Site: Hebrew, RTL, trust-first (earn interest before selling — see project memory).
 - App code: `site/` (Next.js 16, TS, Tailwind 4). Plan and decisions: `PLAN.md`.
 - Dev server: run on a port the user asks for (historically 4200; never 3000/3001).
+- Local run: `npm run dev:all` in `site/` (re)starts the dev server **and** the Telegram polling bridge (`scripts/telegram-poll.mjs`) together — without the bridge the Telegram bot doesn't answer locally. It kills any previous instances first; override the port with `PORT=…`.
