@@ -74,15 +74,34 @@ export function withDbLock<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+// Windows: file ops fail with EPERM/EBUSY/EACCES while any other process
+// (antivirus, search indexer, an editor) briefly holds the file open; EMFILE
+// is a momentary fd shortage on any OS. Same remedy as graceful-fs: back off
+// and retry (~2.5s budget in total).
+const TRANSIENT_FS_ERRORS = new Set(["EPERM", "EBUSY", "EACCES", "EMFILE"]);
+
+async function withFsRetry<T>(op: () => Promise<T>): Promise<T> {
+  for (let delay = 10; ; delay *= 2) {
+    try {
+      return await op();
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code ?? "";
+      if (!TRANSIENT_FS_ERRORS.has(code) || delay > 1280) throw e;
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+}
+
 async function recoverFromCorruption(): Promise<DbShape | null> {
   const stamp = Date.now();
   try {
-    await fs.rename(DB_PATH, `${DB_PATH}.corrupt-${stamp}`);
+    await withFsRetry(() => fs.rename(DB_PATH, `${DB_PATH}.corrupt-${stamp}`));
     console.error(
       `db.json was corrupt — moved to db.json.corrupt-${stamp}; attempting backup restore`,
     );
-  } catch {
-    /* nothing to move */
+  } catch (e) {
+    // never restore over a file we couldn't set aside — that would destroy it
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
   }
   try {
     const backupDir = path.join(process.cwd(), ".data", "backups");
@@ -103,70 +122,78 @@ async function recoverFromCorruption(): Promise<DbShape | null> {
   return null;
 }
 
-async function load(): Promise<DbShape> {
-  try {
-    const raw = await fs.readFile(DB_PATH, "utf8");
-    const db = JSON.parse(raw) as DbShape;
-    // merge defaults so fields/collections added in newer versions appear
-    db.settings = {
-      ...defaultSettings,
-      ...db.settings,
-      aiPrompts: { ...emptyAiPrompts, ...db.settings?.aiPrompts },
-    };
-    db.media = {
-      ...defaultMedia,
-      ...db.media,
-      seasonImages: { ...defaultMedia.seasonImages, ...db.media?.seasonImages },
-    };
-    db.reminders ??= [];
-    db.aiFeedback ??= {};
-    db.clients ??= [];
-    db.quotes ??= seedQuotes.map((q, i) => ({
+async function seedFresh(): Promise<DbShape> {
+  const fresh: DbShape = {
+    trees: seedTrees,
+    leads: [],
+    settings: defaultSettings,
+    guides: seedGuides,
+    projects: seedProjects,
+    media: { ...defaultMedia },
+    reminders: [],
+    aiFeedback: {},
+    clients: [],
+    quotes: seedQuotes.map((q, i) => ({
       id: `q${i + 1}`,
       textHe: q.textHe,
       citeHe: q.citeHe,
       published: true,
-    }));
-    db.telegramState ??= { ...emptyTelegramState };
-    db.telegramLog ??= [];
-    db.telegramConvos ??= {};
-    db.analytics ??= {};
-    return db;
+    })),
+    telegramState: { ...emptyTelegramState },
+    telegramLog: [],
+    telegramConvos: {},
+    analytics: {},
+  };
+  await save(fresh);
+  return fresh;
+}
+
+async function load(): Promise<DbShape> {
+  let raw: string;
+  try {
+    raw = await withFsRetry(() => fs.readFile(DB_PATH, "utf8"));
   } catch (e) {
-    // distinguish "file missing" (first run — quietly seed) from
-    // "file corrupt" (attempt backup restore before losing anything)
-    const missing = (e as NodeJS.ErrnoException)?.code === "ENOENT";
-    if (!missing) {
-      const recovered = await recoverFromCorruption();
-      if (recovered) {
-        await save(recovered);
-        return load();
-      }
-    }
-    const fresh: DbShape = {
-      trees: seedTrees,
-      leads: [],
-      settings: defaultSettings,
-      guides: seedGuides,
-      projects: seedProjects,
-      media: { ...defaultMedia },
-      reminders: [],
-      aiFeedback: {},
-      clients: [],
-      quotes: seedQuotes.map((q, i) => ({
-        id: `q${i + 1}`,
-        textHe: q.textHe,
-        citeHe: q.citeHe,
-        published: true,
-      })),
-      telegramState: { ...emptyTelegramState },
-      telegramLog: [],
-      telegramConvos: {},
-      analytics: {},
-    };
-    await save(fresh);
-    return fresh;
+    // missing = first run, quietly seed. Any other read failure (still
+    // locked after retries…) is NOT corruption — fail this request rather
+    // than roll the data back to a backup.
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    return seedFresh();
   }
+  let db: DbShape;
+  try {
+    db = JSON.parse(raw) as DbShape;
+  } catch {
+    // genuinely corrupt content — restore the newest backup before losing anything
+    const recovered = await recoverFromCorruption();
+    if (!recovered) return seedFresh();
+    await save(recovered);
+    return load();
+  }
+  // merge defaults so fields/collections added in newer versions appear
+  db.settings = {
+    ...defaultSettings,
+    ...db.settings,
+    aiPrompts: { ...emptyAiPrompts, ...db.settings?.aiPrompts },
+  };
+  db.media = {
+    ...defaultMedia,
+    ...db.media,
+    seasonImages: { ...defaultMedia.seasonImages, ...db.media?.seasonImages },
+  };
+  db.reminders ??= [];
+  db.aiFeedback ??= {};
+  db.clients ??= [];
+  db.quotes ??= seedQuotes.map((q, i) => ({
+    id: `q${i + 1}`,
+    textHe: q.textHe,
+    citeHe: q.citeHe,
+    published: true,
+  }));
+  db.telegramState ??= { ...emptyTelegramState };
+  db.telegramLog ??= [];
+  db.telegramConvos ??= {};
+  db.analytics ??= {};
+  return db;
 }
 
 async function save(db: DbShape): Promise<void> {
@@ -175,7 +202,7 @@ async function save(db: DbShape): Promise<void> {
   // concurrent reader can never observe a half-written db.json
   const tmp = `${DB_PATH}.tmp`;
   await fs.writeFile(tmp, JSON.stringify(db, null, 2), "utf8");
-  await fs.rename(tmp, DB_PATH);
+  await withFsRetry(() => fs.rename(tmp, DB_PATH));
 }
 
 /** Read-modify-write helper: the whole cycle runs inside the write lock. */
