@@ -5,7 +5,7 @@ import {
   deleteProjectAction,
   saveProjectAction,
   uploadProjectPhotoAction,
-} from "../actions";
+} from "../content/actions";
 
 function ProjectFields({
   project,

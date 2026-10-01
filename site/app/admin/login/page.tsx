@@ -5,7 +5,7 @@ import {
   isConfigured,
   isTelegramLoginAvailable,
 } from "@/lib/auth";
-import { loginAction } from "../actions";
+import { loginAction } from "./actions";
 
 /**
  * Two-screen login:

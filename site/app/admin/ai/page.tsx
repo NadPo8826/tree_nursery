@@ -15,7 +15,7 @@ import {
   effectivePrompt,
 } from "@/lib/ai-prompts";
 import { SaveButton } from "@/components/admin/SaveButton";
-import { saveAiSettingsAction } from "../actions";
+import { saveAiSettingsAction } from "../settings/actions";
 
 export default async function AdminAiPage() {
   await requireAdminPage();

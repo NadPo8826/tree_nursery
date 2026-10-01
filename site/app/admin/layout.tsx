@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { isAuthenticated } from "@/lib/auth";
 import { AdminToaster } from "@/components/admin/AdminToaster";
-import { logoutAction } from "./actions";
+import { logoutAction } from "./login/actions";
 
 export const metadata = { title: "ניהול המשתלה" };
 

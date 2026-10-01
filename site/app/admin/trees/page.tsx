@@ -6,7 +6,7 @@ import {
   removeTreePhotoAction,
   saveTreeAction,
   uploadTreePhotoAction,
-} from "../actions";
+} from "./actions";
 
 export default async function AdminTreesPage() {
   await requireAdminPage();

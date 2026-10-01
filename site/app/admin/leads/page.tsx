@@ -3,7 +3,7 @@ import { repo } from "@/lib/db";
 import type { Lead } from "@/lib/db";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { SaveButton } from "@/components/admin/SaveButton";
-import { deleteLeadAction, setLeadStatusAction } from "../actions";
+import { deleteLeadAction, setLeadStatusAction } from "./actions";
 import { formatLeadItem } from "@/lib/lead-items";
 
 const statusLabels = [

@@ -1,7 +1,7 @@
 import { repo } from "@/lib/db";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { SaveButton } from "@/components/admin/SaveButton";
-import { saveSettingsAction } from "../actions";
+import { saveSettingsAction } from "./actions";
 
 export default async function AdminSettingsPage() {
   await requireAdminPage();

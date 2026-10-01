@@ -7,7 +7,7 @@ import {
   deleteClientAction,
   removeHeroSlideAction,
   setSectionImageAction,
-} from "../actions";
+} from "../content/actions";
 
 function SectionImage({
   title,

@@ -1,7 +1,7 @@
 import { repo } from "@/lib/db";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { SaveButton } from "@/components/admin/SaveButton";
-import { deleteGuideAction, saveGuideAction } from "../actions";
+import { deleteGuideAction, saveGuideAction } from "../content/actions";
 
 function GuideFields({
   guide,

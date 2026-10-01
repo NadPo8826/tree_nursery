@@ -6,7 +6,7 @@ import {
   addTelegramAdminAction,
   removeTelegramAdminAction,
   saveTelegramSettingsAction,
-} from "../actions";
+} from "../settings/actions";
 import Link from "next/link";
 
 const QUOTE_TEMPLATE_EXAMPLE = `שלום {שם},

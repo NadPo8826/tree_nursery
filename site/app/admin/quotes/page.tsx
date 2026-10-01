@@ -1,7 +1,7 @@
 import { repo } from "@/lib/db";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { SaveButton } from "@/components/admin/SaveButton";
-import { deleteQuoteAction, saveQuoteAction } from "../actions";
+import { deleteQuoteAction, saveQuoteAction } from "../content/actions";
 
 export default async function AdminQuotesPage() {
   await requireAdminPage();
