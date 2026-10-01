@@ -5,7 +5,8 @@ import { backupDatabase } from "@/lib/db/backup";
 import { getDb } from "@/lib/db/connection";
 import { dataDir } from "@/lib/db/data-dir";
 import { logTelegram, tgSendToAdmins } from "@/lib/telegram";
-import { isOnSale } from "@/lib/catalog";
+import { israelToday } from "@/lib/catalog";
+import { pageLabel, promoCount } from "@/lib/digest";
 
 /**
  * The secretary's clock — called every minute (systemd/Vercel cron in
@@ -107,8 +108,7 @@ export async function GET(req: NextRequest) {
     const dueToday = reminders.filter(
       (r) => !r.done && new Date(r.dueAt).getTime() - now < dayMs,
     );
-    const trees = await repo.getTrees();
-    const promoCount = trees.filter(isOnSale).length;
+    const promos = promoCount(await repo.getItems(), israelToday());
 
     const lines = [
       `☀️ בוקר טוב! סיכום ${settings.siteName}:`,
@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
           }`
         : "אין פניות ממתינות — כל הכבוד! ✅",
       dueToday.length > 0 ? `תזכורות להיום: ${dueToday.length}` : null,
-      promoCount > 0 ? `מבצעים פעילים באתר: ${promoCount}` : null,
+      promos > 0 ? `מבצעים פעילים באתר: ${promos}` : null,
       stuck.length > 0
         ? `⚠️ מעל סף ההמתנה (${settings.nagAfterHours} ש׳): ${stuck.length} פניות`
         : null,
@@ -188,25 +188,11 @@ export async function GET(req: NextRequest) {
       }
       // raw paths ("/tree/kermes-oak (7)") are hard to scan on a phone —
       // resolve them to the names the owner actually knows
-      const weeklyTrees = await repo.getTrees();
-      const pageLabel = (p: string): string => {
-        if (p === "/") return "דף הבית";
-        if (p === "/catalog") return "קטלוג העצים";
-        const treeSlug = p.match(/^\/tree\/([^/]+)$/)?.[1];
-        if (treeSlug) {
-          const tree = weeklyTrees.find(
-            (t) => t.slug === decodeURIComponent(treeSlug),
-          );
-          if (tree) return tree.nameHe;
-        }
-        const category = p.match(/^\/catalog\/([^/]+)$/)?.[1];
-        if (category) return decodeURIComponent(category).replace(/-/g, " ");
-        return p;
-      };
+      const [weeklyItems, weeklyCategories] = await Promise.all([repo.getItems(), repo.getCategories()]);
       const topPages = Object.entries(pathTotals)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 3)
-        .map(([p, c]) => `• ${pageLabel(p)} — ${c} צפיות`);
+        .map(([p, c]) => `• ${pageLabel(p, weeklyItems, weeklyCategories)} — ${c} צפיות`);
       const channels = Object.entries(byChannel)
         .map(([ch, n]) => `${channelLabels[ch] ?? ch}: ${n}`)
         .join(" · ");
