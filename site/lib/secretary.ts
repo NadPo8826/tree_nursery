@@ -16,7 +16,7 @@ import { isUploadedPhoto } from "@/lib/uploads";
 import { formatLeadItem } from "@/lib/lead-items";
 import { publishCatalogChange } from "@/lib/catalog-publish";
 import { legacyPromo } from "@/lib/db/tree-adapter";
-import { runGeminiLoop } from "@/lib/gemini";
+import { runToolLoop } from "@/lib/ai/tool-loop";
 import {
   isGatedTool,
   stagePending,
@@ -36,7 +36,6 @@ import {
  */
 
 const MAX_TOOL_ROUNDS = 6;
-const client = new Anthropic();
 
 export interface SecretaryTurn {
   role: "user" | "assistant";
@@ -830,64 +829,16 @@ export async function runSecretary(
       ? configured
       : "claude-opus-5";
 
-  if (isGemini && process.env.GEMINI_API_KEY) {
-    return runGeminiLoop({
-      model,
-      system,
-      tools,
-      history,
-      execTool: (name, input) => runTool(name, input, ctx),
-      maxRounds: MAX_TOOL_ROUNDS,
-      maxOutputTokens: 1024,
-      errorReply: SECRETARY_ERROR,
-    });
-  }
-  const messages: Anthropic.MessageParam[] = history.map((t) => ({
-    role: t.role,
-    content: t.content,
-  }));
-
-  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const response = await client.messages.create({
-      model,
-      max_tokens: 1024,
-      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-      tools,
-      messages,
-    });
-
-    if (response.stop_reason !== "tool_use") {
-      const text = response.content
-        .filter((b): b is Anthropic.TextBlock => b.type === "text")
-        .map((b) => b.text)
-        .join("\n")
-        .trim();
-      return text || "לא הצלחתי לנסח תשובה — נסה לנסח מחדש.";
-    }
-
-    messages.push({ role: "assistant", content: response.content });
-    const results: Anthropic.ToolResultBlockParam[] = [];
-    for (const block of response.content) {
-      if (block.type === "tool_use") {
-        try {
-          results.push({
-            type: "tool_result",
-            tool_use_id: block.id,
-            content: await runTool(block.name, block.input as Record<string, unknown>, ctx),
-          });
-        } catch (e) {
-          console.error(`secretary tool ${block.name} failed:`, e);
-          results.push({
-            type: "tool_result",
-            tool_use_id: block.id,
-            content: JSON.stringify({ error: "הכלי נכשל זמנית" }),
-            is_error: true,
-          });
-        }
-      }
-    }
-    messages.push({ role: "user", content: results });
-  }
-
-  return "משהו הסתבך אצלי בדרך — נסה שוב.";
+  return runToolLoop({
+    provider: isGemini && process.env.GEMINI_API_KEY ? "gemini" : "anthropic",
+    model: isGemini && !process.env.GEMINI_API_KEY ? "claude-opus-5" : model,
+    system,
+    tools,
+    history,
+    exec: (name, input) => runTool(name, input, ctx),
+    maxRounds: MAX_TOOL_ROUNDS,
+    maxTokens: 1024,
+    errorReply: SECRETARY_ERROR,
+    emptyReply: "לא הצלחתי לנסח תשובה — נסה לנסח מחדש.",
+  });
 }

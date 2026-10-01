@@ -91,6 +91,11 @@ describe("search", () => {
   it("a search that only matches hidden items finds nothing for visitors", () => {
     expect(JSON.parse(searchForVisitor(items, cats, { showPrices: true }, today, "סודי", undefined)).items).toEqual([]);
   });
+  it("no match → an overview of what exists (public items only) so the assistant can suggest an alternative", () => {
+    const out = JSON.parse(searchForVisitor(items, cats, { showPrices: true }, today, "דקל", undefined));
+    expect(out.items).toEqual([]);
+    expect(out.catalog_overview.map((i: { name: string }) => i.name)).toEqual(["אלון התבור", "אלון מצוי"]); // catalog order
+  });
   it("owner search includes hidden items with raw prices and slugs", () => {
     const out = JSON.parse(searchForOwner(items, cats, today, "סודי", undefined));
     expect(out.items[0]).toMatchObject({ slug: "secret", availability: "מוסתר" });

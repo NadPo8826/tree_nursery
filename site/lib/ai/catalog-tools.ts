@@ -95,7 +95,8 @@ export function searchForVisitor(
 ): string {
   const notes = new Map(items.map((i) => [i.slug, i.aiNotesHe]));
   const q = fold(query ?? "");
-  const found = buildPublicCatalog(items, categories, settings, today).items.filter(
+  const visible = buildPublicCatalog(items, categories, settings, today).items;
+  const found = visible.filter(
     (i) =>
       (!kind || i.kind === kind) &&
       (!q || [i.nameHe, i.speciesLatin, i.categoryName].some((f) => fold(f).includes(q))) &&
@@ -116,7 +117,10 @@ export function searchForVisitor(
   return capped(
     (n) => ({
       items: top.slice(0, n),
-      ...(found.length === 0 && { note: "לא נמצא בקטלוג — אל תמציא; הצע להשאיר פרטים ונבדוק" }),
+      ...(found.length === 0 && {
+        note: "לא נמצא בקטלוג — אל תמציא; הצע חלופה מהרשימה אם מתאימה, או להשאיר פרטים ונבדוק",
+        catalog_overview: visible.slice(0, 12).map((i) => ({ name: i.nameHe, category: i.categoryName })),
+      }),
       ...(!settings.showPrices && { prices: "המחירים לא מוצגים באתר — הפנה לבקשת הצעת מחיר" }),
     }),
     top.length,
