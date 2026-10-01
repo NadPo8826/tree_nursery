@@ -11,7 +11,8 @@ import {
   tgTyping,
   type InlineKeyboard,
 } from "@/lib/telegram";
-import { runSecretary } from "@/lib/secretary";
+import { executeApproved, runSecretary, type SecretaryContext } from "@/lib/secretary";
+import { takePending, type PendingAction } from "@/lib/approvals";
 
 /**
  * Telegram webhook — the secretary's front door.
@@ -100,8 +101,10 @@ async function converse(chatId: string | number, text: string): Promise<void> {
 
   tgTyping(chatId); // instant feedback while the model thinks
   try {
+    const ctx: SecretaryContext = { chatId: chatKey, staged: [] };
     const reply = await runSecretary(
       history.slice(-20).map(({ role, content }) => ({ role, content })),
+      ctx,
     );
     // reply FIRST — persistence and logging happen after, off the hot path
     await tgSend(
@@ -109,6 +112,8 @@ async function converse(chatId: string | number, text: string): Promise<void> {
       reply,
       isNewSession ? menuKeyboard(stored.length > 0) : undefined,
     );
+    // gated writes: one preview per staged action, each with its own buttons
+    for (const action of ctx.staged) await sendApprovalRequest(chatId, action);
     const assistantTurn: ConvoTurn = {
       role: "assistant",
       content: reply,
@@ -123,6 +128,32 @@ async function converse(chatId: string | number, text: string): Promise<void> {
     await tgSend(chatId, "משהו נכשל אצלי — נסה שוב עוד רגע.");
   }
 }
+
+function sendApprovalRequest(chatId: string | number, action: PendingAction): Promise<void> {
+  const text = `🟡 לאישורך:\n${action.summaryHe}`;
+  logTelegram("out", text, chatId);
+  return tgSend(chatId, text, [
+    [
+      { text: "✅ אשר", callback_data: `ap:${action.id}` },
+      { text: "✖ ביטול", callback_data: `rj:${action.id}` },
+    ],
+  ]);
+}
+
+/** Records an approval outcome in the conversation so the model knows. */
+async function rememberOutcome(chatKey: string, text: string): Promise<void> {
+  const stored = await repo.getTelegramConvo(chatKey);
+  await repo.saveTelegramConvo(chatKey, [
+    ...stored,
+    { role: "assistant", content: text, at: new Date().toISOString() },
+  ]);
+}
+
+const TAKE_FAILED: Record<string, string> = {
+  missing: "הבקשה כבר טופלה או שאינה קיימת",
+  expired: "פג תוקף האישור — בקש שוב",
+  wrong_chat: "רק מי שביקש את השינוי יכול לאשר אותו",
+};
 
 export async function POST(req: NextRequest) {
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -147,6 +178,33 @@ export async function POST(req: NextRequest) {
     }
     const [action, arg1, arg2] = cb.data.split(":");
     logTelegram("in", `[כפתור] ${cb.data}`, cbChatId);
+
+    // approval buttons on a staged catalog change / outgoing email
+    if (action === "ap" || action === "rj") {
+      const chatKey = String(cbChatId);
+      const taken = takePending(arg1 ?? "", chatKey);
+      if (!taken.ok) {
+        await tgAnswerCallback(cb.id, TAKE_FAILED[taken.reason]);
+        return NextResponse.json({ ok: true });
+      }
+      let result: string;
+      if (action === "rj") {
+        result = "✖ בוטל — לא שיניתי כלום.";
+        await tgAnswerCallback(cb.id, "בוטל");
+      } else {
+        await tgAnswerCallback(cb.id, "מבצע…");
+        try {
+          result = await executeApproved(taken.action);
+        } catch (e) {
+          console.error("approved action failed:", e);
+          result = "❌ הביצוע נכשל — שום דבר לא השתנה. נסה שוב.";
+        }
+      }
+      logTelegram("out", result, cbChatId);
+      await tgSend(cbChatId, result);
+      await rememberOutcome(chatKey, `[${taken.action.summaryHe.split("\n")[0]}] ${result}`);
+      return NextResponse.json({ ok: true });
+    }
 
     // quick-action menu buttons
     if (action === "mn") {
@@ -245,8 +303,8 @@ export async function POST(req: NextRequest) {
         // an explicit "ask me what to do" here overrides its own inference
         // and forces a redundant question (e.g. right after the owner was
         // asked to send a photo for a specific tree). Context resolves the
-        // TARGET; the confirm-before-write gate still applies.
-        "בלי כיתוב. אם מההקשר בשיחה ברור למה התמונה מיועדת (למשל ביקשת אותה הרגע לעץ מסוים) — אל תשאל שוב מה התמונה, אלא הצג מה בכוונתך לעשות איתה ובקש אישור. רק אם ההקשר לא ברור — שאל: עץ חדש לקטלוג או תמונה לעץ קיים?"
+        // TARGET; the owner still approves the write with the ✅ button.
+        "בלי כיתוב. אם מההקשר בשיחה ברור למה התמונה מיועדת (למשל ביקשת אותה הרגע לעץ מסוים) — אל תשאל שוב מה התמונה, אלא קרא לכלי המתאים; הבעלים יאשר בכפתור. רק אם ההקשר לא ברור — שאל: עץ חדש לקטלוג או תמונה לעץ קיים?"
       }`,
     );
     return NextResponse.json({ ok: true });
