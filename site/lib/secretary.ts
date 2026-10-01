@@ -12,6 +12,7 @@ import { tgSendToAdmins } from "@/lib/telegram";
 import { emailFrom, rtlEmailHtml } from "@/lib/notify";
 import { safeCalculate } from "@/lib/calc";
 import { formatLeadItem } from "@/lib/lead-items";
+import { isLeadStatus } from "@/lib/lead-lifecycle";
 import { publishCatalogChange } from "@/lib/catalog-publish";
 import { israelToday } from "@/lib/catalog";
 import {
@@ -559,7 +560,8 @@ async function runTool(
     const leads = await repo.getLeads();
     const lead = findLead(leads, String(input.id ?? ""));
     if (!lead) return JSON.stringify({ error: "פנייה לא נמצאה" });
-    await repo.setLeadStatus(lead.id, input.status as LeadStatus);
+    if (!isLeadStatus(input.status)) return JSON.stringify({ error: "סטטוס לא מוכר" });
+    await repo.setLeadStatus(lead.id, input.status);
     return JSON.stringify({ ok: true, lead: lead.name, new_status: statusHe(input.status as LeadStatus) });
   }
 

@@ -195,3 +195,34 @@ describe("catalog writes", () => {
     expect(s.getCategories().map((c) => c.slug)).not.toContain("השקיה");
   });
 });
+
+describe("lead pages: bounds", () => {
+  it("any page number lands on a real page", () => {
+    const s = store();
+    for (let i = 0; i < 3; i++) s.addLead(lead(`l${i}`, new Date(Date.UTC(2026, 0, 1 + i)).toISOString()));
+    const ask = (page: number) => s.listLeadsPage({ view: "active", page, pageSize: 2 });
+    expect(ask(Infinity)).toMatchObject({ page: 2, pages: 2, total: 3 });
+    expect(ask(1e300).page).toBe(2);
+    expect(ask(NaN)).toMatchObject({ page: 1 });
+    expect(ask(0).page).toBe(1);
+    expect(ask(9).leads.map((l) => l.id)).toEqual(["l0"]); // past the end → the last page, not an empty one
+    expect(s.listLeadsPage({ view: "archive", page: 5, pageSize: 2 })).toMatchObject({ page: 1, pages: 1, leads: [] });
+  });
+});
+
+describe("retention: robustness", () => {
+  it("a damaged row doesn't stop the others, and a quote added after the erase is erased next time", () => {
+    const s = store();
+    const db = t.db();
+    const s2 = createSyncStore(db);
+    s2.addLead({ ...lead("ok", "2023-01-01T00:00:00.000Z"), status: "planted", closedAt: "2024-01-01T00:00:00.000Z" });
+    db.prepare("INSERT INTO leads (id, created_at, status, kind, json) VALUES ('bad', '2023-01-01', 'planted', 'other', '{broken')").run();
+    expect(s2.anonymizeClosedLeads("2024-10-02T00:00:00.000Z", "2026-10-02T03:00:00.000Z")).toBe(1);
+    s2.appendLeadQuote("ok", { at: "2026-10-03T00:00:00.000Z", body: "שלום דנה", via: "telegram" });
+    expect(s2.anonymizeClosedLeads("2024-10-02T00:00:00.000Z", "2026-10-04T03:00:00.000Z")).toBe(1);
+    const okRow = db.prepare("SELECT json FROM leads WHERE id = 'ok'").get() as { json: string };
+    expect(JSON.parse(okRow.json).quotesSent.map((q: { body: string }) => q.body)).toEqual([""]);
+    expect(s2.anonymizeClosedLeads("2024-10-02T00:00:00.000Z", "2026-10-05T03:00:00.000Z")).toBe(0);
+    void s;
+  });
+});

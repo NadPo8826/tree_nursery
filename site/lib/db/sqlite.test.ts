@@ -138,3 +138,16 @@ describe("openForBuild", () => {
     expect(db.readonly).toBe(true);
   });
 });
+
+describe("openForBuild: read-only copy", () => {
+  it("refuses writes to the upgraded in-memory copy", () => {
+    const dir = t.dir();
+    const v3 = new Database(path.join(dir, DB_FILE));
+    v3.pragma("journal_mode = WAL");
+    v3.exec(SCHEMA_SQL);
+    v3.pragma("user_version = 3");
+    v3.close();
+    const db = t.track(openForBuild(dir));
+    expect(() => db.prepare("INSERT INTO docs (key, json) VALUES ('x', '1')").run()).toThrow();
+  });
+});

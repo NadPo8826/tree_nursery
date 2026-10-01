@@ -65,11 +65,18 @@ export function createSyncStore(db: Db): SyncStore {
   const anonymizeClosed = db.transaction((cutoffIso: string, nowIso: string) => {
     let n = 0;
     for (const row of closedRows.all()) {
-      const lead = JSON.parse(row.json) as Lead;
-      if (lead.anonymizedAt) continue;
-      if ((lead.closedAt ?? lead.createdAt) >= cutoffIso) continue;
-      leadJson.run(JSON.stringify(anonymizeLead(lead, nowIso)), row.id);
-      n++;
+      try {
+        const lead = JSON.parse(row.json) as Lead;
+        if ((lead.closedAt ?? lead.createdAt) >= cutoffIso) continue;
+        // already-erased leads are re-checked: a quote added afterwards is erased too
+        const next = JSON.stringify(anonymizeLead(lead, lead.anonymizedAt ?? nowIso));
+        if (next === row.json) continue;
+        leadJson.run(next, row.id);
+        n++;
+      } catch (e) {
+        // one damaged row must not stop the rest (it stays as is and is reported)
+        console.error(`retention: lead ${row.id} could not be read — skipped`, e);
+      }
     }
     return n;
   });
@@ -202,9 +209,13 @@ export function createSyncStore(db: Db): SyncStore {
     setLeadStatus: (id, status) => updateLead(id, (l) => withStatus(l, status, new Date().toISOString())),
     listLeadsPage: ({ view, kind, page, pageSize }) => {
       const q = view === "archive" ? leadPages.archive : kind ? leadPages.activeKind : leadPages.active;
-      const size = Math.min(100, Math.max(1, Math.floor(pageSize)));
-      const params = { kind: kind ?? null, limit: size, offset: (Math.max(1, Math.floor(page)) - 1) * size };
-      return { leads: parse<Lead>(q.rows.all(params)), total: q.count.get(params)!.n };
+      const size = Number.isFinite(pageSize) ? Math.min(100, Math.max(1, Math.floor(pageSize))) : 30;
+      const total = q.count.get({ kind: kind ?? null })!.n;
+      const pages = Math.max(1, Math.ceil(total / size));
+      // any requested number lands on a real page (past the end → the last one)
+      const at = Math.min(pages, Math.max(1, Math.floor(Number.isNaN(page) ? 1 : page)));
+      const leads = parse<Lead>(q.rows.all({ kind: kind ?? null, limit: size, offset: (at - 1) * size }));
+      return { leads, total, page: at, pages };
     },
     leadCounts: () => {
       const active: Record<LeadKind | "all", number> = { all: 0, quote: 0, visit: 0, callback: 0, question: 0, pro: 0, other: 0 };
@@ -214,7 +225,17 @@ export function createSyncStore(db: Db): SyncStore {
       }
       return { active, archive: archiveCount.get()!.n };
     },
-    anonymizeClosedLeads: (cutoffIso, nowIso) => anonymizeClosed(cutoffIso, nowIso),
+    anonymizeClosedLeads: (cutoffIso, nowIso) => {
+      const n = anonymizeClosed(cutoffIso, nowIso);
+      if (n > 0) {
+        try {
+          db.pragma("wal_checkpoint(TRUNCATE)"); // erased text must not linger in the -wal file
+        } catch {
+          /* another connection is reading; the next checkpoint will do it */
+        }
+      }
+      return n;
+    },
     appendLeadQuote: (id, quote) =>
       updateLead(id, (l) => ({ ...l, quotesSent: [...(l.quotesSent ?? []), quote] })),
     deleteLead: (id) => void leadDelete.run(id),

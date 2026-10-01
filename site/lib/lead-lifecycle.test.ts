@@ -106,3 +106,24 @@ describe("statuses", () => {
     expect(isLeadStatus("deleted")).toBe(false);
   });
 });
+
+describe("retention: what else the person typed", () => {
+  it("blanks browser-written item names and the source page's query string", () => {
+    const a = anonymizeLead(
+      lead({
+        status: "planted",
+        sourcePage: "/catalog?q=דנה+כהן+כרמיאל",
+        items: [
+          { itemSlug: "oak", itemName: "אלון של דנה", legacyQty: "3 ליד הבית", legacy: true },
+          { itemSlug: "kermes-oak", itemName: "אלון מצוי", qty: 2, unitPrice: 4200 },
+        ],
+      }),
+      "2026-10-02T03:00:00.000Z",
+    );
+    expect(a.sourcePage).toBe("/catalog");
+    expect(a.items).toEqual([
+      { itemSlug: "oak", itemName: "", legacy: true },
+      { itemSlug: "kermes-oak", itemName: "אלון מצוי", qty: 2, unitPrice: 4200 },
+    ]);
+  });
+});

@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import { setLeadStatusAction } from "@/app/admin/leads/actions";
-import { LEAD_STATUSES } from "@/lib/lead-lifecycle";
+import { LEAD_STATUSES, isClosed } from "@/lib/lead-lifecycle";
 import type { LeadStatus } from "@/lib/db/store";
 
 const TONE: Record<LeadStatus, string> = {
@@ -27,7 +27,10 @@ export function StatusSelect({ id, status, name }: { id: string; status: LeadSta
         fd.set("status", e.target.value);
         start(async () => {
           await setLeadStatusAction(fd);
-          window.dispatchEvent(new CustomEvent("admin:saved", { detail: "הסטטוס עודכן" }));
+          const archived = isClosed(fd.get("status") as LeadStatus) && !isClosed(status);
+          window.dispatchEvent(
+            new CustomEvent("admin:saved", { detail: archived ? "הפנייה הועברה לארכיון" : "הסטטוס עודכן" }),
+          );
         });
       }}
       className={`h-11 w-[104px] shrink-0 cursor-pointer rounded-full border-[1.5px] px-2 text-xs font-semibold disabled:opacity-60 sm:w-auto sm:px-3 sm:text-[13px] ${TONE[status]}`}

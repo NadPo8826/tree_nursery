@@ -156,6 +156,10 @@ function toItem(d: Demo, categorySlug: string, kind: "tree" | "product", sort: n
 
 async function main() {
   const mode = process.argv[2];
+  if (process.env.NODE_ENV === "production" && !process.argv.includes("--force")) {
+    console.error("Refusing to touch a production database (pass --force if you really mean it).");
+    process.exit(1);
+  }
   const repo = createSqliteRepo(openDatabase(dataDir(), { mustExist: true }));
   const today = israelToday();
   const existing = await repo.getItems();
@@ -165,7 +169,10 @@ async function main() {
     for (const i of demo) await repo.deleteItem(i.slug);
     for (const { category } of PRODUCT_CATEGORIES) {
       const left = (await repo.getItems()).filter((i) => i.categorySlug === category.slug).length;
-      if (left === 0 && (await repo.getCategories()).some((c) => c.slug === category.slug)) await repo.deleteCategory(category.slug);
+      const current = (await repo.getCategories()).find((c) => c.slug === category.slug);
+      // only categories this script made and nobody edited since (same name and intro)
+      const untouched = current && current.nameHe === category.nameHe && current.introHe === category.introHe;
+      if (left === 0 && untouched) await repo.deleteCategory(category.slug);
     }
     console.log(`Removed ${demo.length} demo items and the empty demo categories.`);
     return;

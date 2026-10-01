@@ -255,7 +255,7 @@ export interface Repo {
   addLead(lead: Lead): Promise<void>;
   setLeadStatus(id: string, status: LeadStatus): Promise<void>;
   /** One page of the admin list: open leads (optionally one tab) or the archive, newest first. */
-  listLeadsPage(query: LeadPageQuery): Promise<{ leads: Lead[]; total: number }>;
+  listLeadsPage(query: LeadPageQuery): Promise<{ leads: Lead[]; total: number; page: number; pages: number }>;
   leadCounts(): Promise<{ active: Record<LeadKind | "all", number>; archive: number }>;
   /** Erases personal details of leads finished before `cutoffIso` (retention rule); returns how many. */
   anonymizeClosedLeads(cutoffIso: string, nowIso: string): Promise<number>;

@@ -96,5 +96,6 @@ export function openForBuild(dir: string): Db {
   const copy = new Database(image);
   copy.pragma("foreign_keys = ON");
   applySchema(copy);
+  copy.pragma("query_only = ON"); // like the read-only file it stands in for
   return copy;
 }

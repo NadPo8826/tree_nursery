@@ -59,9 +59,9 @@ export function retentionCutoff(now: Date, months = LEAD_RETENTION_MONTHS): stri
 }
 
 /**
- * The lead without the person: name, phone, email, message, quote texts and
- * any visitor-written interest go; what the stats use (dates, status, kind,
- * channel, items) stays. An interest line the server wrote (a topic label,
+ * The lead without the person: name, phone, email, message, quote texts,
+ * visitor-written interest and item names, and the source page's query go;
+ * what the stats use (dates, status, kind, channel, catalog items) stays. An interest line the server wrote (a topic label,
  * the quote-request line) is kept — it names no one.
  */
 export function anonymizeLead(lead: Lead, nowIso: string): Lead {
@@ -74,6 +74,9 @@ export function anonymizeLead(lead: Lead, nowIso: string): Lead {
     phone: "",
     message: "",
     interest: serverWritten ? lead.interest : "",
+    // legacy items carry names the visitor's browser sent; catalog-resolved ones name no one
+    items: lead.items.map((i) => (i.legacy ? { itemSlug: i.itemSlug, itemName: "", legacy: true as const } : i)),
+    sourcePage: lead.sourcePage.split("?")[0], // a search query may hold what they typed
     ...(lead.quotesSent && { quotesSent: lead.quotesSent.map((q) => ({ ...q, body: "" })) }),
     anonymizedAt: nowIso,
   };

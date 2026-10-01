@@ -137,7 +137,7 @@ function LeadRow({ lead }: { lead: Lead }) {
             {/* two-step delete: the summary reveals the real (red) button,
                 so one stray tap can never erase a customer */}
             <details className="ms-auto">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center px-1 text-xs text-ink-muted hover:text-red-700">
+              <summary className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center px-3 text-xs text-ink-muted hover:text-red-700">
                 מחיקה
               </summary>
               <form action={deleteLeadAction} className="text-end">
@@ -153,7 +153,8 @@ function LeadRow({ lead }: { lead: Lead }) {
           </div>
         </div>
       </details>
-      <StatusSelect id={lead.id} status={lead.status} name={anonymized ? "" : lead.name} />
+      {/* keyed by status so the control resets to the saved value; the row (and its open details) stays */}
+      <StatusSelect key={lead.status} id={lead.id} status={lead.status} name={anonymized ? "" : lead.name} />
     </li>
   );
 }
@@ -172,7 +173,7 @@ export default async function AdminLeadsPage({
   const sp = await searchParams;
   const active: Tab = tabs.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "all";
   const page = Math.max(1, Math.floor(Number(sp.page) || 1));
-  const [counts, { leads, total }] = await Promise.all([
+  const [counts, { leads, page: shownPage, pages }] = await Promise.all([
     repo.leadCounts(),
     repo.listLeadsPage({
       view: active === "archive" ? "archive" : "active",
@@ -181,7 +182,6 @@ export default async function AdminLeadsPage({
       pageSize: PAGE_SIZE,
     }),
   ]);
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const count = (t: Tab) => (t === "archive" ? counts.archive : counts.active[t]);
   const href = (t: Tab, p = 1) => {
     const q = new URLSearchParams();
@@ -201,7 +201,7 @@ export default async function AdminLeadsPage({
             key={t.key}
             href={href(t.key)}
             aria-current={active === t.key ? "page" : undefined}
-            className={`flex h-10 shrink-0 items-center whitespace-nowrap rounded-full border-[1.5px] px-3.5 text-[13px] transition-colors ${
+            className={`flex h-11 shrink-0 items-center whitespace-nowrap rounded-full border-[1.5px] px-3.5 text-[13px] transition-colors ${
               active === t.key ? "border-soil bg-soil text-cream" : "border-line-warm bg-card hover:border-clay-deep"
             } ${t.key === "archive" ? "ms-auto" : ""}`}
           >
@@ -214,7 +214,7 @@ export default async function AdminLeadsPage({
       {active === "archive" && (
         <p className="mt-3 text-[13px] text-ink-muted">
           פניות שסומנו „נטעו” או „לא רלוונטי”. {LEAD_RETENTION_MONTHS} חודשים אחרי הסגירה נמחקים מהן אוטומטית השם, הטלפון,
-          המייל והטקסט — המספרים לסטטיסטיקה נשמרים. שינוי סטטוס מחזיר פנייה לרשימה הפעילה.
+          המייל והטקסט — המספרים לסטטיסטיקה נשמרים (ומהגיבויים היומיים הם נעלמים תוך שבועיים נוספים). שינוי סטטוס מחזיר פנייה לרשימה הפעילה.
         </p>
       )}
 
@@ -227,25 +227,25 @@ export default async function AdminLeadsPage({
       ) : (
         <ul className="mt-3 space-y-1.5">
           {leads.map((lead) => (
-            <LeadRow key={`${lead.id}-${lead.status}`} lead={lead} />
+            <LeadRow key={lead.id} lead={lead} />
           ))}
         </ul>
       )}
 
       {pages > 1 && (
         <nav aria-label="עמודים" className="mt-5 flex items-center justify-between text-sm">
-          {page > 1 ? (
-            <Link href={href(active, page - 1)} className="flex min-h-11 items-center font-semibold text-clay-deep">
+          {shownPage > 1 ? (
+            <Link href={href(active, shownPage - 1)} className="flex min-h-11 items-center font-semibold text-clay-deep">
               → הקודמות
             </Link>
           ) : (
             <span />
           )}
           <span className="text-ink-muted tabular-nums">
-            עמוד {page} מתוך {pages}
+            עמוד {shownPage} מתוך {pages}
           </span>
-          {page < pages ? (
-            <Link href={href(active, page + 1)} className="flex min-h-11 items-center font-semibold text-clay-deep">
+          {shownPage < pages ? (
+            <Link href={href(active, shownPage + 1)} className="flex min-h-11 items-center font-semibold text-clay-deep">
               הבאות ←
             </Link>
           ) : (
