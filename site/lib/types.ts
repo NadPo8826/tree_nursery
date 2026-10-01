@@ -1,6 +1,7 @@
 /** Data model — mirrors the planned Supabase schema (PLAN.md §2). */
 
-export type Availability = "available" | "reserved" | "preorder" | "sold";
+/** Legacy tree availability — removed with the Tree type in phase 6. */
+export type TreeAvailability = "available" | "reserved" | "preorder" | "sold";
 export type PriceMode = "hidden" | "from" | "visible";
 
 /**
@@ -52,7 +53,7 @@ export interface Tree {
   /** Sale price — when set and lower than price, the tree shows on /sales with the old price struck through. */
   promoPrice?: number;
   priceMode: PriceMode;
-  availability: Availability;
+  availability: TreeAvailability;
   saleType: SaleType;
   featured: boolean;
   /** Paths under /public or Supabase Storage URLs; empty → placeholder art. */
@@ -82,4 +83,61 @@ export interface Project {
   /** Uploaded photo shown beside the map; empty → placeholder art. */
   imageUrl?: string;
   published: boolean;
+}
+
+/* ---- Catalog v2 (spec §2) ------------------------------------------- */
+
+export type ItemKind = "tree" | "product";
+/** במלאי / אזל / מוסתר */
+export type Availability = "available" | "sold" | "hidden";
+
+export interface ItemOption {
+  id: string; // stable within the item, [a-z0-9]{1,16}
+  labelHe: string; // "קטן" / "50 מ׳"; "" for single-price items
+  specHe: string; // free text, e.g. "2.5 מ׳ · גוש 60 ל׳"
+  price: number | null; // whole ₪; null = no price yet
+  sort: number;
+}
+
+export interface Promo {
+  percent: number; // 1–70
+  endsOn?: string; // YYYY-MM-DD, inclusive, Israel date
+}
+
+export interface CatalogItem {
+  slug: string;
+  kind: ItemKind;
+  categorySlug: string;
+  nameHe: string;
+  descriptionHe: string;
+  /** Reaches visitors through the chat assistant — not private. */
+  aiNotesHe: string;
+  photos: string[];
+  availability: Availability;
+  starred: boolean; // ★ בחירת המשתלה
+  sort: number;
+  options: ItemOption[];
+  promo?: Promo;
+  specLines: { k: string; v: string }[];
+  // tree-only
+  speciesLatin: string;
+  unique: boolean; // one-of-a-kind specimen ("דייר ותיק")
+  tagCode: string;
+  heightM?: number;
+  trunkDiameterCm?: number;
+  ageYears?: number;
+  rootBallWeightKg?: number;
+  requirementsHe: string;
+  /** Bumped on every write — optimistic concurrency (spec §8.3). */
+  rev: number;
+}
+
+export interface Category {
+  slug: string;
+  nameHe: string;
+  kind: ItemKind;
+  introHe: string;
+  sort: number;
+  /** Built-in: members are all unique trees; not assignable to items. */
+  system?: "veterans";
 }
