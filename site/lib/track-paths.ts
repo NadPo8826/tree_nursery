@@ -7,7 +7,6 @@
 const STATIC_PATHS = new Set([
   "/",
   "/catalog",
-  "/sales",
   "/projects",
   "/process",
   "/about",
@@ -20,6 +19,7 @@ const STATIC_PATHS = new Set([
 /** Slugs of the pages that exist right now (category slugs decoded). */
 export interface KnownPages {
   trees: Set<string>;
+  products: Set<string>;
   categories: Set<string>;
   guides: Set<string>;
 }
@@ -35,9 +35,10 @@ export function normalizeTrackPath(raw: unknown, known: KnownPages): string | nu
   }
   if (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
   if (STATIC_PATHS.has(path)) return path;
-  const m = /^\/(tree|catalog|guides)\/([^/]+)$/.exec(path);
+  const m = /^\/(tree|product|catalog|guides)\/([^/]+)$/.exec(path);
   if (!m) return null;
-  const pool = m[1] === "tree" ? known.trees : m[1] === "catalog" ? known.categories : known.guides;
+  const pools = { tree: known.trees, product: known.products, catalog: known.categories, guides: known.guides };
+  const pool = pools[m[1] as keyof typeof pools];
   return pool.has(m[2]) ? path : null;
 }
 

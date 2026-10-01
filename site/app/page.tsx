@@ -424,7 +424,7 @@ export default async function Home() {
                     מבחר עצים במחיר מיוחד, לתקופה מוגבלת.
                   </p>
                   <Link
-                    href="/sales"
+                    href="/catalog?f=sale"
                     className="ms-auto text-sm font-semibold text-clay-deep hover:underline"
                   >
                     לכל המבצעים ←

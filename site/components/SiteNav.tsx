@@ -96,9 +96,9 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
         ))}
         {hasSales && (
           <Link
-            href="/sales"
+            href="/catalog?f=sale"
             className={`whitespace-nowrap border-b-2 pb-1 pt-1.5 font-semibold text-gold-bright transition-colors hover:text-gold-bright ${
-              pathname.startsWith("/sales")
+              false
                 ? "border-gold-bright"
                 : "border-transparent"
             }`}
@@ -166,9 +166,9 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
               ))}
               {hasSales && (
                 <Link
-                  href="/sales"
+                  href="/catalog?f=sale"
                   className={`rounded-xl px-4 py-3 text-base font-semibold text-gold-bright ${
-                    pathname.startsWith("/sales")
+                    false
                       ? "bg-white/10"
                       : "hover:bg-white/5"
                   }`}

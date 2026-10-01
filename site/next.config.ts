@@ -57,12 +57,15 @@ const oldSiteRedirects = [
   { source: "/ornamental-trees", destination: `/catalog/${encodeURIComponent("עצי-נוי")}` },
   { source: "/tropicaltrees", destination: "/catalog" },
   { source: "/decoratedolivetree", destination: "/catalog" },
-  { source: "/specialsalespromotions", destination: "/sales" },
+  { source: "/specialsalespromotions", destination: "/catalog?f=sale" },
   { source: "/service", destination: "/process" },
   { source: "/gardenrenovation", destination: "/process" },
   { source: "/contact", destination: "/visit" },
   { source: "/ourblog", destination: "/guides" },
 ].map((r) => ({ ...r, permanent: true }));
+
+/** Retired pages of this site — 301 (spec §4), fixed internal targets only. */
+const retiredRedirects = [{ source: "/sales", destination: "/catalog?f=sale", statusCode: 301 as const }];
 
 const nextConfig: NextConfig = {
   // Dev only: lets a phone on the same Wi-Fi open the dev server by LAN IP.
@@ -83,7 +86,7 @@ const nextConfig: NextConfig = {
     ],
     qualities: [75],
   },
-  redirects: async () => oldSiteRedirects,
+  redirects: async () => [...retiredRedirects, ...oldSiteRedirects],
   headers: async () => [
     { source: "/:path*", headers: securityHeaders },
     // Admin pages must never land in any cache shared with other users

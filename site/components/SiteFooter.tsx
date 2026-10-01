@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { repo } from "@/lib/db";
 import { wazeLink, whatsappLink } from "@/lib/site";
-import { VETERANS_CATEGORY, categorySlug, stockCategories } from "@/lib/catalog";
+import { getPublicCatalog } from "@/lib/catalog-data";
 
 /**
  * SEO-rich footer: four link columns (pages, popular trees, guides, contact)
@@ -9,16 +9,13 @@ import { VETERANS_CATEGORY, categorySlug, stockCategories } from "@/lib/catalog"
  * Everything renders from the repo so admin edits show up here too.
  */
 export async function SiteFooter() {
-  const [settings, trees, guides] = await Promise.all([
+  const [settings, catalog, guides] = await Promise.all([
     repo.getSettings(),
-    repo.getTrees(),
+    getPublicCatalog(),
     repo.getGuides(),
   ]);
-  const available = trees.filter((t) => t.availability !== "sold");
   // Category landing-page links — the sitewide internal-link block the old
-  // site ranked with. Veterans lead, then every stock category, then sales.
-  const hasVeterans = available.some((t) => t.saleType === "unique");
-  const categories = stockCategories(trees);
+  // site ranked with, in the owner's order (veterans lead), then sales.
   const footerGuides = guides.filter((g) => g.published).slice(0, 5);
 
   const colTitle = "mb-3 text-xs font-semibold tracking-widest text-gold-bright";
@@ -50,20 +47,13 @@ export async function SiteFooter() {
 
         <nav aria-label="עצים בוגרים למכירה">
           <p className={colTitle}>עצים בוגרים למכירה</p>
-          {hasVeterans && (
-            <Link
-              href={`/catalog/${categorySlug(VETERANS_CATEGORY)}`}
-              className={link}
-            >
-              ✦ {VETERANS_CATEGORY}
-            </Link>
-          )}
-          {categories.map((c) => (
-            <Link key={c} href={`/catalog/${categorySlug(c)}`} className={link}>
-              {c}
+          {catalog.categories.map((c) => (
+            <Link key={c.slug} href={c.href} className={link}>
+              {c.system === "veterans" && "✦ "}
+              {c.nameHe}
             </Link>
           ))}
-          <Link href="/sales" className={link}>
+          <Link href="/catalog?f=sale" className={link}>
             מבצעים והצעות מיוחדות
           </Link>
           <Link href="/catalog" className={`${link} text-gold-bright`}>

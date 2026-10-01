@@ -9,7 +9,7 @@ import { AccessibilityWidget } from "@/components/AccessibilityWidget";
 import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
 import { site } from "@/lib/site";
 import { repo } from "@/lib/db";
-import { isOnSale } from "@/lib/catalog";
+import { getPublicCatalog } from "@/lib/catalog-data";
 import { safeJsonLd } from "@/lib/seo";
 
 const frank = Frank_Ruhl_Libre({
@@ -32,11 +32,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const [settings, trees] = await Promise.all([
-    repo.getSettings(),
-    repo.getTrees(),
-  ]);
-  const hasSales = trees.some(isOnSale);
+  const [settings, catalog] = await Promise.all([repo.getSettings(), getPublicCatalog()]);
+  const hasSales = catalog.items.some((i) => i.promo && i.availability === "available");
   // GardenStore schema — sitewide local-business signal for search engines
   const jsonLd = {
     "@context": "https://schema.org",

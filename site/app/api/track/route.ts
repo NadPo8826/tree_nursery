@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { createHash } from "crypto";
 import { repo } from "@/lib/db";
-import { categorySlug, stockCategories, VETERANS_CATEGORY } from "@/lib/catalog";
+import { getPublicCatalog } from "@/lib/catalog-data";
 import { normalizeTrackPath, PageviewBuffer, type KnownPages } from "@/lib/track-paths";
 
 /**
@@ -39,12 +39,13 @@ let knownCache: { at: number; pages: KnownPages } | null = null;
 
 async function knownPages(): Promise<KnownPages> {
   if (knownCache && Date.now() - knownCache.at < FLUSH_MS) return knownCache.pages;
-  const [trees, guides] = await Promise.all([repo.getTrees(), repo.getGuides()]);
-  const categories = stockCategories(trees);
-  if (trees.some((t) => t.saleType === "unique")) categories.push(VETERANS_CATEGORY);
+  const [catalog, guides] = await Promise.all([getPublicCatalog(), repo.getGuides()]);
+  const slugsOf = (kind: "tree" | "product") =>
+    new Set(catalog.items.filter((i) => i.kind === kind).map((i) => i.slug));
   const pages: KnownPages = {
-    trees: new Set(trees.map((t) => t.slug)),
-    categories: new Set(categories.map(categorySlug)),
+    trees: slugsOf("tree"),
+    products: slugsOf("product"),
+    categories: new Set(catalog.categories.map((c) => c.slug)),
     guides: new Set(guides.filter((g) => g.published).map((g) => g.slug)),
   };
   knownCache = { at: Date.now(), pages };

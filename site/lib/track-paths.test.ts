@@ -9,18 +9,22 @@ import {
 
 const known: KnownPages = {
   trees: new Set(["carob", "ancient-olive-214"]),
+  products: new Set(["drip-kit"]),
   categories: new Set(["עצי-צל", "דיירים-ותיקים"]),
   guides: new Set(["how-to-choose"]),
 };
 
 describe("normalizeTrackPath", () => {
   it("accepts the site's fixed pages", () => {
-    for (const p of ["/", "/catalog", "/sales", "/projects", "/visit", "/pro", "/accessibility"]) {
+    for (const p of ["/", "/catalog", "/projects", "/visit", "/pro", "/accessibility"]) {
       expect(normalizeTrackPath(p, known)).toBe(p);
     }
   });
   it("accepts existing tree, category and guide pages", () => {
     expect(normalizeTrackPath("/tree/carob", known)).toBe("/tree/carob");
+    expect(normalizeTrackPath("/product/drip-kit", known)).toBe("/product/drip-kit");
+    expect(normalizeTrackPath("/product/carob", known)).toBeNull(); // a tree, not a product
+    expect(normalizeTrackPath("/sales", known)).toBeNull(); // redirects to /catalog?f=sale
     expect(normalizeTrackPath("/guides/how-to-choose", known)).toBe("/guides/how-to-choose");
   });
   it("decodes percent-encoded Hebrew category paths", () => {

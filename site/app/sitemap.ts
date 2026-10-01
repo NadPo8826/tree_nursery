@@ -1,16 +1,15 @@
 import type { MetadataRoute } from "next";
 import { repo } from "@/lib/db";
-import { VETERANS_CATEGORY, categorySlug, stockCategories } from "@/lib/catalog";
+import { getPublicCatalog } from "@/lib/catalog-data";
 import { siteUrl } from "@/lib/seo";
+import { catalogSitemapEntries } from "@/lib/sitemap-entries";
 
 const BASE = siteUrl();
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [trees, guides] = await Promise.all([repo.getTrees(), repo.getGuides()]);
+  const [catalog, guides] = await Promise.all([getPublicCatalog(), repo.getGuides()]);
 
-  const statics = ["", "/catalog", "/sales", "/about", "/process", "/projects", "/guides", "/visit", "/pro", "/accessibility"];
-  const cats = stockCategories(trees);
-  if (trees.some((t) => t.saleType === "unique")) cats.push(VETERANS_CATEGORY);
+  const statics = ["", "/catalog", "/about", "/process", "/projects", "/guides", "/visit", "/pro", "/accessibility"];
 
   return [
     ...statics.map((path) => ({
@@ -18,18 +17,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: path === "" ? 1 : 0.8,
     })),
-    ...cats.map((c) => ({
-      url: `${BASE}/catalog/${encodeURIComponent(categorySlug(c))}`,
-      changeFrequency: "weekly" as const,
-      priority: 0.9,
-    })),
-    ...trees
-      .filter((t) => t.saleType !== "unique" || t.availability !== "sold")
-      .map((t) => ({
-        url: `${BASE}/tree/${t.slug}`,
-        changeFrequency: "weekly" as const,
-        priority: 0.7,
-      })),
+    ...catalogSitemapEntries(catalog, BASE),
     ...guides
       .filter((g) => g.published)
       .map((g) => ({
