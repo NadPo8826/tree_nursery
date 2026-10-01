@@ -230,6 +230,8 @@ export default async function Home() {
   const guideTeasers = guides.filter((g) => g.published).slice(0, 3);
   const onSaleTrees = trees.filter(isOnSale);
   const publishedQuotes = quotes.filter((q) => q.published);
+  // same rule as /projects: drafts never reach the public map
+  const publishedProjects = projects.filter((p) => p.published);
   const socialProofVisible =
     (settings.showQuotes && publishedQuotes.length > 0) ||
     (settings.showClients && clients.length > 0);
@@ -503,13 +505,17 @@ export default async function Home() {
       {/* PROJECTS MAP */}
       <section id="projects" className="bg-sand px-6 py-16 md:px-12">
         <div className="mx-auto max-w-6xl">
-          <SectionHead
-            title="העצים שלנו, בכל הארץ"
-            sub="לחצו על נעץ במפה — מאחורי כל אחד מסתתר עץ שיצא מהשורות שלנו ונקלט בבית חדש."
-          />
-          <Reveal>
-            <IsraelMap projects={projects} />
-          </Reveal>
+          {publishedProjects.length > 0 && (
+            <>
+              <SectionHead
+                title="העצים שלנו, בכל הארץ"
+                sub="לחצו על נעץ במפה — מאחורי כל אחד מסתתר עץ שיצא מהשורות שלנו ונקלט בבית חדש."
+              />
+              <Reveal>
+                <IsraelMap projects={publishedProjects} />
+              </Reveal>
+            </>
+          )}
           <Gateway
             href="/projects"
             title="לכל הפרויקטים וההמלצות"

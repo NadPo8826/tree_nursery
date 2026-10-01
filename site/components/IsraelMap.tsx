@@ -21,7 +21,7 @@ const SILHOUETTE = `${ISRAEL_PATH} ${WEST_BANK_PATH}`;
 export function IsraelMap({ projects }: { projects: Project[] }) {
   const [active, setActive] = useState(0);
   const storyRef = useRef<HTMLElement>(null);
-  const story = projects[active];
+  const story = projects[active] ?? projects[0];
 
   /** On mobile the story sits below the map — bring it into view on tap. */
   function activate(i: number) {
@@ -32,6 +32,8 @@ export function IsraelMap({ projects }: { projects: Project[] }) {
       });
     }
   }
+
+  if (!story) return null; // no published projects yet — nothing to map
 
   return (
     <div className="grid items-start gap-10 md:grid-cols-[300px_1fr]">
