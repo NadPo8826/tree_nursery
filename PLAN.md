@@ -2,6 +2,30 @@
 
 > **v2 note (Aug 2026):** Design is finalized (see "Implementation Plan v2" at the bottom — it supersedes the site-map and tech sections below where they differ). The approved design: merged sun/shade homepage, "Nature Distilled" earth-modern system, rotating hero gallery, testimonial carousel, clickable Israel projects map.
 
+> **v3 note (Oct 2026):** after a full review (QA/design, security/architecture, code, product) the roadmap is "Roadmap v3" directly below — it supersedes the backlog in §7 and extends the go-live checklist in §8.
+
+## Roadmap v3 — post-review (approved 2026-10-01)
+
+**Decisions:** the catalog becomes a store-look catalog that ends in a quote request (no online payments). "מבצעים חמים" replaces the veterans homepage section: a deals shelf (homepage + top of catalog) of promo items + owner-starred items ("★ בחירת המשתלה"); veterans stay as a one-of-a-kind badge/filter. Items get size options (label + price each). Promos = % off the item + optional end date (auto-expires). Database moves from the JSON file to SQLite; the drifted Supabase backend is dropped. Catalog v2 includes a visual redesign of the catalog surfaces (mockups approved before the spec).
+
+**A. Urgent fixes (now):**
+- Upgrade Next.js to a patched release (critical RCE advisories), `npm audit fix`.
+- Uploads served from a data folder via a route (in prod, `next start` indexes `public/` only at boot → new uploads 404); validate slugs used in filenames.
+- Page-view tracker: count real pages only, cap distinct paths, batch writes (no whole-DB rewrite per visit).
+- Telegram secretary: catalog changes + outgoing quote emails need the owner's ✅ אשר tap (single-use, expiring, chat-bound); customer-written lead text passed to the model as data.
+- Mandatory session secret; webhook never 500s + dedupes updates; no group chats as admins; throttle OTP resend; chat daily cap counted after validation; server-action upload limit 5 MB.
+- Bugs: tree-page quote loses the tree; quantity field (5 → 15); homepage map shows unpublished projects / crashes with none; sold-out items on the deals shelf; "1 זנים"; phone on LAN couldn't hydrate the dev server (allowedDevOrigins).
+
+**B. Catalog v2 (spec + phased plan):** SQLite + one-table product model (kind tree/product, tree-only fields, spec lines, size options, categories with editable intros, promo % + end date, starred) and data migration · public store catalog (items visible on arrival, filters, one card + one buying path, deals shelf, veteran story cards, next/image, AA contrast + 44px targets; `/sales` folds in; `/tree/...` URLs keep working) · admin catalog editor (+ per-item views/requests) · bot + AI tools for promos/stars/all kinds behind the approval gate · split `admin/actions.ts`, de-duplicate the AI tool loop, tests.
+
+**C. Launch polish:** sticky mobile WhatsApp/call/visit bar merged with chat + accessibility launchers, WhatsApp/phone click tracking · site-wide contrast + touch targets, menu/chat keyboard + dialog semantics, honest accessibility statement · content gaps (guides, PDF/tour promises, /visit address), shorter homepage, single hero CTA, ≤3-field forms · lint clean, CSP for video embeds · owner guide (admin vs bot).
+
+**D. Go-live ops:** §8 below + Caddy with the app bound to 127.0.0.1 and a firewall (closes the X-Forwarded-For rate-limit bypass), Umami, uptime + error alerts, off-site backups, real media (current photos are demo placeholders).
+
+**Not doing:** online payments, Supabase, 360° tour (until after the shoot).
+
+---
+
 **Goal:** a lead-generating, reputation-building website (Hebrew, RTL) for a mature tree nursery.
 **Audiences:** landscape architects & designers, contractors/developers/municipalities, private homeowners.
 **Build:** custom Next.js site, developed together in this workspace, hosted on Vercel.
