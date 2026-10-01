@@ -50,7 +50,6 @@ export interface PublicCategory {
   nameHe: string;
   kind: ItemKind;
   introHe: string;
-  system?: "veterans";
   count: number;
   href: string;
 }
@@ -61,12 +60,11 @@ export interface PublicCatalog {
   deals: PublicItem[];
 }
 
-export type QuickFilter = "sale" | "star" | "unique";
+export type QuickFilter = "sale" | "star";
 
 export const QUICK_FILTERS: { key: QuickFilter; labelHe: string }[] = [
   { key: "star", labelHe: "★ בחירת המשתלה" },
   { key: "sale", labelHe: "במבצע" },
-  { key: "unique", labelHe: "עץ ייחודי" },
 ];
 
 export interface CatalogQuery {
@@ -135,7 +133,10 @@ export function buildPublicCatalog(
   settings: { showPrices: boolean },
   today: string,
 ): PublicCatalog {
-  const cats = [...categories].sort((a, b) => a.sort - b.sort);
+  // a leftover built-in category row (the retired "דיירים ותיקים") is never shown
+  const cats = categories
+    .filter((c) => !(c as { system?: unknown }).system)
+    .sort((a, b) => a.sort - b.sort);
   const catIndex = new Map(cats.map((c, i) => [c.slug, i]));
   const catName = new Map(cats.map((c) => [c.slug, c.nameHe]));
   const toPublic = (i: CatalogItem) =>
@@ -152,8 +153,7 @@ export function buildPublicCatalog(
     nameHe: c.nameHe,
     kind: c.kind,
     introHe: c.introHe,
-    ...(c.system && { system: c.system }),
-    count: visible.filter((i) => (c.system === "veterans" ? i.unique : i.categorySlug === c.slug)).length,
+    count: visible.filter((i) => i.categorySlug === c.slug).length,
     href: categoryHref(c.slug),
   }));
   return {
@@ -189,37 +189,23 @@ export function filterItems(items: PublicItem[], query: CatalogQuery): PublicIte
       // same rule as the deals band: a sale you can't buy isn't a sale
       (!query.filters.includes("sale") || (i.promo !== null && i.availability === "available")) &&
       (!query.filters.includes("star") || i.starred) &&
-      (!query.filters.includes("unique") || i.unique) &&
       (!needle ||
         [i.nameHe, i.speciesLatin, i.categoryName].some((field) => fold(field).includes(needle))),
   );
 }
 
-/** Category page members: veterans = every unique tree; others include their unique trees too. */
+/** A category page's items. */
 export function categoryMembers(catalog: PublicCatalog, slug: string): PublicItem[] {
-  const category = catalog.categories.find((c) => c.slug === slug);
-  if (!category) return [];
-  return catalog.items.filter((i) =>
-    category.system === "veterans" ? i.unique : i.categorySlug === slug,
-  );
+  if (!catalog.categories.some((c) => c.slug === slug)) return [];
+  return catalog.items.filter((i) => i.categorySlug === slug);
 }
 
-/** /catalog shelves: veterans first; a unique tree is not repeated on its category shelf. */
+/** /catalog shelves: one per category, in the owner's order. */
 export function catalogShelves(
   catalog: PublicCatalog,
 ): { category: PublicCategory; items: PublicItem[] }[] {
-  const ordered = [
-    ...catalog.categories.filter((c) => c.system === "veterans"),
-    ...catalog.categories.filter((c) => c.system !== "veterans"),
-  ];
-  return ordered
-    .map((category) => ({
-      category,
-      items:
-        category.system === "veterans"
-          ? catalog.items.filter((i) => i.unique)
-          : catalog.items.filter((i) => i.categorySlug === category.slug && !i.unique),
-    }))
+  return catalog.categories
+    .map((category) => ({ category, items: catalog.items.filter((i) => i.categorySlug === category.slug) }))
     .filter((s) => s.items.length > 0);
 }
 

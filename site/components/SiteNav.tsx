@@ -14,7 +14,7 @@ const links = [
   { href: "/guides", label: "מדריכים" },
 ] as const;
 
-export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
+export function SiteNav({ hasDeals = false }: { hasDeals?: boolean }) {
   const pathname = usePathname();
   const overHero = pathname === "/"; // homepage: nav floats over the dark hero
   const [scrolled, setScrolled] = useState(false);
@@ -94,14 +94,10 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
             {l.label}
           </Link>
         ))}
-        {hasSales && (
+        {hasDeals && (
           <Link
-            href="/catalog?f=sale"
-            className={`whitespace-nowrap border-b-2 pb-1 pt-1.5 font-semibold text-gold-bright transition-colors hover:text-gold-bright ${
-              false
-                ? "border-gold-bright"
-                : "border-transparent"
-            }`}
+            href="/#deals"
+            className="whitespace-nowrap border-b-2 border-transparent pb-1 pt-1.5 font-semibold text-gold-bright transition-colors hover:border-gold-bright"
           >
             מבצעים
           </Link>
@@ -164,14 +160,12 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
                   {l.label}
                 </Link>
               ))}
-              {hasSales && (
+              {hasDeals && (
                 <Link
-                  href="/catalog?f=sale"
-                  className={`rounded-xl px-4 py-3 text-base font-semibold text-gold-bright ${
-                    false
-                      ? "bg-white/10"
-                      : "hover:bg-white/5"
-                  }`}
+                  href="/#deals"
+                  // on the homepage the path doesn't change, so close the drawer here
+                  onClick={() => setMenuOpen(false)}
+                  className="rounded-xl px-4 py-3 text-base font-semibold text-gold-bright hover:bg-white/5"
                 >
                   מבצעים
                 </Link>

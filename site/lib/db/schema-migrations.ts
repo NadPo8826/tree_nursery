@@ -23,4 +23,9 @@ export const MIGRATIONS: Record<number, (db: Db) => void> = {
       save.run(JSON.stringify({ ...lead, items }), row.id);
     }
   },
+  // v3: the built-in "דיירים ותיקים" category is retired (owner decision 2026-10-01);
+  // it never held items, so deleting it can't hit the items foreign key
+  3: (db) => {
+    db.prepare("DELETE FROM categories WHERE system IS NOT NULL").run();
+  },
 };

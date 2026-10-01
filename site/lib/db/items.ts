@@ -114,7 +114,6 @@ const toCategory = (r: CategoryRow): Category => ({
   kind: r.kind,
   introHe: r.intro_he,
   sort: r.sort,
-  ...(r.system ? { system: r.system } : {}),
 });
 
 function itemParams(item: Omit<CatalogItem, "rev">) {
@@ -274,7 +273,7 @@ export function createItemRepo(db: Db): ItemRepo {
         kind: c.kind,
         intro_he: c.introHe,
         sort: c.sort,
-        system: c.system ?? null,
+        system: null, // column kept for old files; the built-in category was retired (schema v3)
       });
     }),
     // explicit check: SQLite reports an ON DELETE RESTRICT violation with a

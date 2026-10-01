@@ -43,7 +43,7 @@ export interface Tree {
    * the search_trees tool so it can answer care questions accurately.
    */
   aiNotesHe: string;
-  /** Detailed specs — meaningful mainly for veterans; 0/empty = not shown. */
+  /** Detailed specs — meaningful mainly for one-of-a-kind trees; 0/empty = not shown. */
   heightM: number;
   trunkDiameterCm: number;
   ageYears: number;
@@ -121,7 +121,7 @@ export interface CatalogItem {
   specLines: { k: string; v: string }[];
   // tree-only
   speciesLatin: string;
-  unique: boolean; // one-of-a-kind specimen ("דייר ותיק")
+  unique: boolean; // one specific tree: quantity 1, own tag number and specs
   tagCode: string;
   heightM?: number;
   trunkDiameterCm?: number;
@@ -138,8 +138,6 @@ export interface Category {
   kind: ItemKind;
   introHe: string;
   sort: number;
-  /** Built-in: members are all unique trees; not assignable to items. */
-  system?: "veterans";
 }
 
 /** A requested item on a lead, as the server resolved it (spec §2, §8.1). */

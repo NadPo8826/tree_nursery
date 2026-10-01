@@ -15,7 +15,7 @@ export async function SiteFooter() {
     repo.getGuides(),
   ]);
   // Category landing-page links — the sitewide internal-link block the old
-  // site ranked with, in the owner's order (veterans lead), then sales.
+  // site ranked with, in the owner's order, then sales.
   const footerGuides = guides.filter((g) => g.published).slice(0, 5);
 
   const colTitle = "mb-3 text-xs font-semibold tracking-widest text-gold-bright";
@@ -49,7 +49,6 @@ export async function SiteFooter() {
           <p className={colTitle}>עצים בוגרים למכירה</p>
           {catalog.categories.map((c) => (
             <Link key={c.slug} href={c.href} className={link}>
-              {c.system === "veterans" && "✦ "}
               {c.nameHe}
             </Link>
           ))}

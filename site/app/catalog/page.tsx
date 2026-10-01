@@ -18,13 +18,13 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return catalogMetadata(parseCatalogQuery(await searchParams), "/catalog", {
     title: "קטלוג — עצים בוגרים ומה שצריך כדי שיקלטו",
     description:
-      "עצים בוגרים, דיירים ותיקים יחידים במינם ומוצרי השקיה ושתילה — מחירים החל מ־, מבצעים, ובקשת הצעת מחיר אחת לכל הרשימה.",
+      "עצים בוגרים ומוצרי השקיה ושתילה — מחירים החל מ־, מבצעים, ובקשת הצעת מחיר אחת לכל הרשימה.",
   });
 }
 
 /**
  * The store: search, category chips, quick filters, the deals band and a
- * shelf per category (veterans first). Any search/filter switches to a
+ * shelf per category. Any search/filter switches to a
  * results grid.
  */
 export default async function CatalogPage({ searchParams }: Props) {

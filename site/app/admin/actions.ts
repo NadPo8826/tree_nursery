@@ -171,7 +171,7 @@ export async function saveTreeAction(formData: FormData): Promise<void> {
       .slice(0, 1500),
     // specs persist in the DB regardless of sale type (so flipping a tree
     // unique↔stock never loses data); the site and the AI tool display
-    // them only for veterans — the gating lives at the presentation layer
+    // them only for one-of-a-kind trees — the gating lives at the presentation layer
     heightM: num(formData, "heightM", existing?.heightM ?? 0),
     trunkDiameterCm: num(
       formData,
@@ -191,7 +191,7 @@ export async function saveTreeAction(formData: FormData): Promise<void> {
     // per-tree price hiding is gone (catalog v2): a hidden price would be erased
     priceMode: "from",
     saleType,
-    // veterans use a shown/hidden checkbox; stock uses the במלאי/אזל select
+    // one-of-a-kind trees use a shown/hidden checkbox; stock uses the במלאי/אזל select
     availability: formData.has("displayed")
       ? "available"
       : saleType === "unique" && formData.has("saleType")
@@ -199,7 +199,7 @@ export async function saveTreeAction(formData: FormData): Promise<void> {
         : ((formData.get("availability") ??
             existing?.availability ??
             "available") as Tree["availability"]),
-    // "first on homepage" is a veterans-only concept
+    // "first on homepage" is a one-of-a-kind-only concept
     featured: saleType === "unique" && formData.get("featured") === "on",
     photos: existing?.photos ?? [],
   };

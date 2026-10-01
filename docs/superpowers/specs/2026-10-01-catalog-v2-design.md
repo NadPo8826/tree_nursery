@@ -10,7 +10,7 @@
 ## 1. Goals
 
 1. A catalog that browses like a store and still ends in a quote request (no online payment): items visible on arrival, quick filters, one card and one buying path everywhere.
-2. "מבצעים חמים" replaces the veterans homepage section: promo items + owner-starred items ("★ בחירת המשתלה"), on the homepage and at the top of the catalog. Veterans stay as a one-of-a-kind badge/filter and a built-in shelf.
+2. "מבצעים חמים" replaces the veterans homepage section: promo items + owner-starred items ("★ בחירת המשתלה"), on the homepage and at the top of the catalog. The "דיירים ותיקים" concept is retired (owner decision, 2026-10-01): no category, shelf, badge or filter — starred items and promos are enough.
 3. Sell non-tree products (irrigation, growing media, …) in the same catalog.
 4. The owner edits everything from /admin (phone-friendly) and the field-level changes (promo, star, availability, price) from Telegram, each Telegram write behind the ✅ approval gate.
 5. Replace the JSON file store with SQLite (row-level writes, transactions) and drop the drifted Supabase backend.
@@ -52,7 +52,7 @@ export interface CatalogItem {
   specLines: { k: string; v: string }[]; // products: "ספיקה: …"; trees may use too
   // tree-only (ignored for products)
   speciesLatin: string;
-  unique: boolean;         // one-of-a-kind specimen ("דייר ותיק")
+  unique: boolean;         // one specific tree: quantity 1, own tag number and specs (no public name or badge)
   tagCode: string;         // physical tag number, unique trees
   heightM?: number; trunkDiameterCm?: number; ageYears?: number; rootBallWeightKg?: number;
   requirementsHe: string;
@@ -64,7 +64,6 @@ export interface Category {
   kind: ItemKind;          // which shelf group / admin type
   introHe: string;         // category page intro (SEO), plain text
   sort: number;            // shelf order
-  system?: "veterans";     // built-in: members = all unique trees; not assignable
 }
 ```
 
@@ -88,8 +87,7 @@ Every item also carries `rev: number` (incremented on each write) for optimistic
 - `effectivePrice(option, item, today)`: `price`, or with an active promo `min(price, max(1, roundPromo(price × (100 − p) / 100)))` in integer math, where `roundPromo` rounds to ₪10 for prices ≥ ₪100 and to ₪1 below; null stays null. Price 0 is invalid (null means "no price yet").
 - `priceFrom(item, now)`: min effective price over options with a price; "החל מ־" when options differ.
 - `isBuyable(item)`: availability `available`.
-- `hotDeals(items, now, limit = 8)`: buyable ∧ (active promo ∨ starred); order: starred unique → starred → promo by percent desc.
-- `veteransShelf(items)`: unique trees, availability ≠ hidden.
+- `hotDeals(items, now, limit = 8)`: buyable ∧ (active promo ∨ starred); order: starred → promo by percent desc.
 - Public visibility: `hidden` never rendered, never in search, sitemap, JSON-LD, chat-assistant tools; `sold` rendered with "אזל" and no add button (a question can still be asked).
 
 ## 3. Storage — SQLite
@@ -103,7 +101,7 @@ Every item also carries `rev: number` (incremented on each write) for optimistic
   - Tree → CatalogItem kind `tree`; `categoryHe` → category (created, kind tree, order = first appearance); `storyHe` → `descriptionHe`; `saleType: unique` → `unique: true`; `code` → `tagCode`.
   - `price` → one option (label "", price); `priceMode: hidden` → option `price: null`; `promoPrice < price` → `promo.percent = round((1 − promo/price) × 100)` (no end date), dropped and reported if outside 1–70.
   - `featured` → `starred`. Availability: unique+sold → `hidden`; stock+sold → `sold`; reserved/preorder → `available`.
-  - Built-in category "דיירים ותיקים" (`system: veterans`, sort 0) with the current veterans intro.
+  - No built-in category (the "דיירים ותיקים" category created by the first migration is deleted by schema v3).
   - Lead items `{treeSlug, treeName, qtyRange}` → `{itemSlug, itemName, legacyQty, legacy: true}`; legacy names came from the client, so they stay under `customer_written` when shown to the secretary.
   - Analytics day maps → rows. Everything else 1:1.
 - Backups: nightly `VACUUM INTO .data/backups/nursery-YYYY-MM-DD.db` + `quick_check` of the copy, keep 14 (replaces the db.json copy; old `db-*.json` backups join the rotation). Restore = stop the app, copy a backup over `nursery.db`, start — documented in the README. Off-site copy is track D.
@@ -114,9 +112,9 @@ Every item also carries `rev: number` (incremented on each write) for optimistic
 
 | Path | Content |
 |---|---|
-| `/catalog` | search, category chips, quick filters, deals band, shelves (veterans first) |
+| `/catalog` | search, category chips, quick filters, deals band, one shelf per category |
 | `/catalog/<category>` | filtered grid + category intro (`ItemList` JSON-LD); chips link here |
-| `?f=sale` / `?f=star` / `?f=unique` | quick filters on either page (allowlist; combinable) |
+| `?f=sale` / `?f=star` | quick filters on either page (allowlist; combinable) |
 | `?q=` | search (plain text, ≤ 60 chars, name/latin/category match) |
 | `/tree/<slug>` | tree page (kept for existing rankings) |
 | `/product/<slug>` | product page |
@@ -132,7 +130,7 @@ JSON-LD: `Product` + `AggregateOffer` (lowPrice/highPrice over priced options, `
 - `ItemCard` (variants: shelf, grid, deal), `Shelf` (horizontal snap carousel; ~2.4 cards visible on 375px; end tile "כל <קטגוריה>"; ‹ › buttons ≥ md; keyboard scrollable), `FilterChips` (links), `DealsBand` (dark band), `VeteranStoryCard`, `OptionPicker` (radio cards), `QuantityInput` (existing), `AddToListBar` (sticky on phone), `RequestList` (bottom sheet ≤ md, side drawer ≥ md) + header count button.
 - Request-list state: client context + localStorage key `rfq-v3` `{slug, optionId, qty}[]`, parsed defensively (schema check, ≤ 40 entries, never stores contact details); migrates `rfq-v2` (`{slug, qty}` → first option). Submitting posts ids only (see §8).
 - **One public shape:** `toPublicItem(item, settings, today)` is the only item shape passed to client components, JSON-LD, the sitemap and the chat assistant. It excludes `hidden` items and internal fields (`aiNotesHe` goes only to the assistant's care-notes field), and omits prices when `showPrices` is off. Server components never pass a full `CatalogItem` (or an unfiltered list) to a client component.
-- Homepage: "מבצעים חמים" section (story card for a starred veteran + promo cards with saving and end date) replaces the veterans/featured section and the gold sales shelf; hidden when `hotDeals` is empty. Nav "מבצעים" link follows `hotDeals.length > 0`.
+- Homepage: "מבצעים חמים" section (story card for the first starred tree with an age or height + promo cards with saving and end date) replaces the old veterans/featured section and the gold sales shelf; hidden when `hotDeals` is empty. Nav "מבצעים" link follows `hotDeals.length > 0` and points at the homepage section (`/#deals`).
 - Photos via `next/image` with responsive `sizes` (local paths `/uploads/**`, `/media/**` allowed via `images.localPatterns`).
 - Every new surface: 44px targets, AA contrast (filled buttons use clay-deep `#A85A32`; small muted text ≥ 4.5:1), interaction results visible within the 375px viewport (e.g. add-to-list shows the count bump + toast near the button).
 
@@ -140,8 +138,8 @@ JSON-LD: `Product` + `AggregateOffer` (lowPrice/highPrice over priced options, `
 
 - `/admin/catalog` (tabs: items · categories · promos), `/admin/catalog/<slug>` editor, `/admin/catalog/new`; `/admin/trees` redirects.
 - Items list: search, filters (הכול · דורש תשומת לב · במבצע · ★ · אזל), per-row ★ and availability toggles (server actions). "Needs attention" = no photo, an option without price, promo ending ≤ 3 days, category with no intro.
-- Editor sections: photos (first = main; upload via `saveImage`), details (kind, name, category, Latin name, description, "עץ ייחודי" switch revealing tag/height/trunk/age/root-ball), sizes & prices (add/remove/reorder), promo (% + optional end date + live preview), display (★, availability), AI notes (collapsed, labelled "גלוי ללקוחות דרך העוזר החכם"). Sticky save with unsaved-changes indicator.
-- Categories: order (▲▼), name, slug (advanced), kind, intro; empty categories auto-hidden on the site; veterans category: intro + position only.
+- Editor sections: photos (first = main; upload via `saveImage`), details (kind, name, category, Latin name, description, "עץ יחיד (כמות 1)" switch revealing tag/height/trunk/age/root-ball), sizes & prices (add/remove/reorder), promo (% + optional end date + live preview), display (★, availability), AI notes (collapsed, labelled "גלוי ללקוחות דרך העוזר החכם"). Sticky save with unsaved-changes indicator.
+- Categories: order (▲▼), name, slug (advanced), kind, intro; empty categories auto-hidden on the site.
 - Admin nav regrouped to 6: ראשי · קטלוג · פניות · תוכן ומדיה · עוזר ומזכיר · הגדרות.
 - `app/admin/actions.ts` split by domain; catalog actions in `app/admin/catalog/actions.ts`.
 
@@ -195,4 +193,4 @@ Deferred to track D (business/ops decisions): lead retention/anonymization perio
 
 ## 11. Decisions (approved defaults)
 
-Promo prices round to ₪10 · the list is called "רשימת הצעת מחיר" · no per-item price hiding (site-wide `showPrices` stays) · trees keep `/tree/` URLs · availability has three states (במלאי / אזל / מוסתר) · veterans are a built-in category whose members are the unique trees.
+Promo prices round to ₪10 · the list is called "רשימת הצעת מחיר" · no per-item price hiding (site-wide `showPrices` stays) · trees keep `/tree/` URLs · availability has three states (במלאי / אזל / מוסתר) · "דיירים ותיקים" retired 2026-10-01 (no category, shelf, badge or filter; the one-of-a-kind attribute stays unnamed).

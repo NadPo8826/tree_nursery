@@ -109,7 +109,7 @@ export function RequestListSheet({ whatsapp }: { whatsapp: string }) {
                   </Link>
                   <p className="text-[13px] text-ink-muted">
                     {[
-                      view.unique ? `עץ ייחודי${view.tagCode ? ` · עץ ${view.tagCode}` : ""}` : null,
+                      view.unique && view.tagCode ? `עץ מס׳ ${view.tagCode}` : null,
                       option?.labelHe ? `גודל: ${option.labelHe}` : null,
                       option?.price != null ? formatIls(option.price) : null,
                     ]

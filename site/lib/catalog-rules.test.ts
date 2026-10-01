@@ -7,7 +7,6 @@ import {
   israelToday,
   priceFrom,
   roundPromo,
-  veteransShelf,
 } from "@/lib/catalog";
 import { makeItem } from "@/lib/testing/fixtures";
 
@@ -83,20 +82,20 @@ describe("priceFrom", () => {
 });
 
 describe("hotDeals", () => {
-  it("keeps buyable starred or active-promo items: starred unique, starred, then by percent", () => {
+  it("keeps buyable starred or active-promo items: starred first, then by percent", () => {
     const items = [
       makeItem({ slug: "plain" }),
       makeItem({ slug: "promo10", promo: { percent: 10 } }),
       makeItem({ slug: "promo20", promo: { percent: 20 } }),
       makeItem({ slug: "starred", starred: true }),
-      makeItem({ slug: "veteran", starred: true, unique: true }),
+      makeItem({ slug: "starred2", starred: true, unique: true }),
       makeItem({ slug: "sold", starred: true, availability: "sold" }),
       makeItem({ slug: "hidden", promo: { percent: 30 }, availability: "hidden" }),
       makeItem({ slug: "expired", promo: { percent: 30, endsOn: "2026-01-01" } }),
     ];
     expect(hotDeals(items, TODAY).map((i) => i.slug)).toEqual([
-      "veteran",
       "starred",
+      "starred2",
       "promo20",
       "promo10",
     ]);
@@ -104,20 +103,10 @@ describe("hotDeals", () => {
   });
 });
 
-describe("isBuyable / veteransShelf", () => {
+describe("isBuyable", () => {
   it("only available items are buyable", () => {
     expect(isBuyable(makeItem())).toBe(true);
     expect(isBuyable(makeItem({ availability: "sold" }))).toBe(false);
     expect(isBuyable(makeItem({ availability: "hidden" }))).toBe(false);
-  });
-  it("the veterans shelf lists unique trees that are not hidden", () => {
-    const items = [
-      makeItem({ slug: "a", unique: true }),
-      makeItem({ slug: "b", unique: true, availability: "sold" }),
-      makeItem({ slug: "c", unique: true, availability: "hidden" }),
-      makeItem({ slug: "d" }),
-      makeItem({ slug: "e", kind: "product", unique: true }),
-    ];
-    expect(veteransShelf(items).map((i) => i.slug)).toEqual(["a", "b"]);
   });
 });

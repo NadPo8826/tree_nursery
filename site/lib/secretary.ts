@@ -273,19 +273,19 @@ const tools: Anthropic.Tool[] = [
   {
     name: "create_tree",
     description:
-      "הוספת עץ חדש לקטלוג. אסוף מהבעלים לפחות: שם, אופן מכירה (דייר ותיק / מלאי), קטגוריה ומחיר. לדייר ותיק שאל גם (רשות): גובה, קוטר גזע, גיל, סיפור. אם צורפה תמונה — העבר את הנתיב שלה. העץ נוסף רק אחרי שהבעלים ילחץ ✅ על התצוגה המקדימה.",
+      "הוספת עץ חדש לקטלוג. אסוף מהבעלים לפחות: שם, אופן מכירה (עץ יחיד / מלאי), קטגוריה ומחיר. לעץ יחיד שאל גם (רשות): גובה, קוטר גזע, גיל, סיפור. אם צורפה תמונה — העבר את הנתיב שלה. העץ נוסף רק אחרי שהבעלים ילחץ ✅ על התצוגה המקדימה.",
     input_schema: {
       type: "object",
       properties: {
         name: { type: "string", description: "שם העץ בעברית" },
-        sale_type: { type: "string", enum: ["unique", "stock"], description: "unique = דייר ותיק, stock = עץ מלאי" },
+        sale_type: { type: "string", enum: ["unique", "stock"], description: "unique = עץ יחיד (עץ ספציפי, כמות 1), stock = עץ מלאי" },
         category: { type: "string", description: "קטגוריה בקטלוג, למשל עצי צל" },
         price: { type: "number" },
         story: { type: "string", description: "סיפור/תיאור (רשות)" },
         ai_notes: { type: "string", description: "מידע טיפול לעוזר החכם (רשות)" },
-        height_m: { type: "number", description: "גובה במטרים (דייר ותיק, רשות)" },
-        trunk_cm: { type: "number", description: "קוטר גזע בס\"מ (דייר ותיק, רשות)" },
-        age_years: { type: "number", description: "גיל בשנים (דייר ותיק, רשות)" },
+        height_m: { type: "number", description: "גובה במטרים (עץ יחיד, רשות)" },
+        trunk_cm: { type: "number", description: "קוטר גזע בס\"מ (עץ יחיד, רשות)" },
+        age_years: { type: "number", description: "גיל בשנים (עץ יחיד, רשות)" },
         photo_url: { type: "string", description: "נתיב תמונה שצורפה, אם יש" },
       },
       required: ["name", "sale_type", "price"],
@@ -474,7 +474,7 @@ const GATED: Record<GatedTool, GatedImpl> = {
       if (f.nameHe.length < 2 || f.price <= 0) return { error: "חסר שם או מחיר תקין" };
       const lines = [
         `שם: ${f.nameHe}`,
-        `סוג: ${f.saleType === "unique" ? "דייר ותיק (עץ יחיד)" : "עץ מלאי"}`,
+        `סוג: ${f.saleType === "unique" ? "עץ יחיד" : "עץ מלאי"}`,
         `קטגוריה: ${f.categoryHe || "(ללא)"}`,
         `מחיר: ${shekel(f.price)}`,
         ...(f.heightM ? [`גובה: ${f.heightM} מ'`] : []),
@@ -503,7 +503,7 @@ const GATED: Record<GatedTool, GatedImpl> = {
       };
       await repo.upsertTree(tree);
       publishCatalogChange();
-      return `✅ "${tree.nameHe}" נוסף לקטלוג (${f.saleType === "unique" ? "דייר ותיק" : "עץ מלאי"}). השלמות — תמונות נוספות, שם בוטני — בעמוד הקטלוג בניהול.`;
+      return `✅ "${tree.nameHe}" נוסף לקטלוג (${f.saleType === "unique" ? "עץ יחיד" : "עץ מלאי"}). השלמות — תמונות נוספות, שם בוטני — בעמוד הקטלוג בניהול.`;
     },
   },
 
@@ -805,9 +805,9 @@ async function runTool(
       .slice(0, 12)
       .map((t) => ({
         name: t.nameHe,
-        // the tag number is a per-specimen identity — veterans only
+        // the tag number is a per-specimen identity — one-of-a-kind trees only
         code: t.saleType === "unique" ? t.code : undefined,
-        type: t.saleType === "unique" ? "דייר ותיק" : "מלאי",
+        type: t.saleType === "unique" ? "עץ יחיד" : "מלאי",
         height_m: t.saleType === "unique" ? t.heightM || undefined : undefined,
         trunk_cm: t.saleType === "unique" ? t.trunkDiameterCm || undefined : undefined,
         price_from: `₪${t.price.toLocaleString("he-IL")}`,

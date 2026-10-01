@@ -1,8 +1,5 @@
 import type { CatalogItem, ItemOption, Tree } from "@/lib/types";
 
-/** The veterans pseudo-category — gets a landing page like real categories. */
-export const VETERANS_CATEGORY = "דיירים ותיקים";
-
 /** URL segment for a category: spaces → hyphens (Hebrew is URL-safe). */
 export function categorySlug(category: string): string {
   return category.trim().replaceAll(" ", "-");
@@ -92,17 +89,12 @@ export function isBuyable(item: Pick<CatalogItem, "availability">): boolean {
   return item.availability === "available";
 }
 
-/** "מבצעים חמים": buyable items with an active promo or a ★. */
+/** "מבצעים חמים": buyable items with an active promo or a ★ — starred first, then by percent. */
 export function hotDeals(items: CatalogItem[], today: string, limit = 8): CatalogItem[] {
-  const tier = (i: CatalogItem) => (i.starred && i.unique ? 0 : i.starred ? 1 : 2);
+  const tier = (i: CatalogItem) => (i.starred ? 0 : 1);
   const percent = (i: CatalogItem) => (isPromoActive(i, today) ? i.promo!.percent : 0);
   return items
     .filter((i) => isBuyable(i) && (i.starred || isPromoActive(i, today)))
     .sort((a, b) => tier(a) - tier(b) || percent(b) - percent(a) || a.sort - b.sort)
     .slice(0, limit);
-}
-
-/** The built-in "דיירים ותיקים" shelf: one-of-a-kind trees not hidden. */
-export function veteransShelf(items: CatalogItem[]): CatalogItem[] {
-  return items.filter((i) => i.kind === "tree" && i.unique && i.availability !== "hidden");
 }

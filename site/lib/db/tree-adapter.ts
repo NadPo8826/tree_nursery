@@ -28,7 +28,7 @@ export function treeFromItem(item: CatalogItem, categoryName: string, today: str
     price,
     promoPrice: promo !== null && promo < price ? promo : undefined,
     priceMode: main?.price === null ? "hidden" : "from",
-    // legacy "sold" means "אזל" for stock and "hidden" for a veteran
+    // legacy "sold" means "אזל" for stock and "hidden" for a one-of-a-kind tree
     availability: item.availability === "available" ? "available" : "sold",
     saleType: item.unique ? "unique" : "stock",
     featured: item.starred,

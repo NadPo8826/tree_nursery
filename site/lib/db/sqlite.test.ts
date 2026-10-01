@@ -54,7 +54,7 @@ describe("schema v2", () => {
     );
     v1.close();
     const db = t.track(openDatabase(dir));
-    expect(db.pragma("user_version", { simple: true })).toBe(2);
+    expect(db.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
     const row = db.prepare("SELECT json FROM leads WHERE id = 'l1'").get() as { json: string };
     expect(JSON.parse(row.json).items).toEqual([
       { itemSlug: "oak", itemName: "אלון", legacyQty: "4", legacy: true },
@@ -73,9 +73,25 @@ describe("schema v2 robustness", () => {
     insert.run("ok", "2026-09-02T00:00:00Z", "new", JSON.stringify({ id: "ok", items: [{ treeSlug: "a", treeName: "א", qtyRange: "" }] }));
     v1.close();
     const db = t.track(openDatabase(dir));
-    expect(db.pragma("user_version", { simple: true })).toBe(2);
+    expect(db.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
     const rows = db.prepare("SELECT id, json FROM leads ORDER BY id").all() as { id: string; json: string }[];
     expect(rows[0]).toEqual({ id: "bad", json: "{not json" });
     expect(JSON.parse(rows[1].json).items).toEqual([{ itemSlug: "a", itemName: "א", legacy: true }]);
+  });
+});
+
+describe("schema v3", () => {
+  it("drops the retired built-in category", () => {
+    const dir = t.dir();
+    const v2 = new Database(path.join(dir, DB_FILE));
+    v2.exec(SCHEMA_SQL);
+    v2.pragma("user_version = 2");
+    const insert = v2.prepare("INSERT INTO categories (slug, name_he, kind, intro_he, sort, system) VALUES (?, ?, 'tree', '', ?, ?)");
+    insert.run("דיירים-ותיקים", "דיירים ותיקים", 0, "veterans");
+    insert.run("עצי-זית", "עצי זית", 1, null);
+    v2.close();
+    const db = t.track(openDatabase(dir));
+    expect(db.pragma("user_version", { simple: true })).toBe(3);
+    expect(db.prepare("SELECT slug FROM categories").all()).toEqual([{ slug: "עצי-זית" }]);
   });
 });

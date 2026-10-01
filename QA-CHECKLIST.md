@@ -57,12 +57,12 @@ Run the app with `npm run dev:all` in `site/`. On a phone on the same Wi-Fi, use
 Check each item on your phone first, then on a computer.
 
 - [ ] **Catalog opens like a store** (/catalog).
-  - The dark "מבצעים חמים" band sits at the top. Below it is one row per category, with "דיירים ותיקים" first.
+  - The dark "מבצעים חמים" band sits at the top. Below it is one row per category, in your category order.
   - Each row swipes sideways and ends with a "כל …" tile.
   - The page never scrolls sideways as a whole.
 - [ ] **Chips and quick filters.**
   - Tap a category chip: its page opens, and the chip is highlighted and fully visible.
-  - Tap "במבצע", "★ בחירת המשתלה" or "עץ ייחודי". They combine, and "ניקוי הסינון" resets them.
+  - Tap "במבצע" or "★ בחירת המשתלה". They combine, and "ניקוי הסינון" resets them.
 - [ ] **Search.** Search "זית" and "אלון": the matching items show in a grid. A nonsense word shows "לא מצאנו התאמה" with a way out.
 - [ ] **Add from a card.** Tap "+" on a card.
   - The list icon in the header shows the count.
@@ -80,3 +80,17 @@ Check each item on your phone first, then on a computer.
 - [ ] **Old links.** /sales opens the catalog filtered to sales. An old-site link such as /olive-trees opens the olive category.
 - [ ] **Prices off.** In admin settings, turn off "הצגת מחירים". The catalog, item pages and the list show no prices. The sale badges stay. Then turn it back on.
 - [ ] **Old leads read well.** Admin → leads: leads from before the update still show their trees.
+
+## Catalog v2 · phase 3 — homepage "מבצעים חמים", "דיירים ותיקים" retired (2026-10-01)
+
+- [ ] **Homepage deals** (phone, then computer). Below the seasons strip, "מבצעים חמים" shows:
+  - A dark story card for a starred tree, with its age and a "בואו לראות אותו בשורות" button.
+  - The other deals, each with its price, "במקום" the old price, "חוסכים ₪…" and the end date when one is set.
+  - The row swipes sideways on the phone.
+- [ ] **"לכל המבצעים בקטלוג"** opens the catalog filtered to sales.
+- [ ] **Nav "מבצעים"** (desktop bar and phone menu) scrolls to the homepage section. The phone menu closes.
+- [ ] **No deals → no section.** Remove every promo and star in admin. The section and the nav link disappear, and the catalog link stays. Then put them back.
+- [ ] **"דיירים ותיקים" is gone everywhere.** No chip, shelf, badge or filter.
+  - The ancient olive appears under "עצי זית", with its tag number, age and height.
+  - Ask the site's chat about it: the reply never uses the term.
+- [ ] **Old link.** The old site's `/olive-tree` opens the olive-trees category.

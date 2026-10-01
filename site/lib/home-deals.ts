@@ -1,11 +1,12 @@
 import type { PublicItem } from "@/lib/public-catalog";
 
 /**
- * The homepage "מבצעים חמים" section: the first starred veteran gets the
- * story card, every other deal (already in hotDeals order) a card.
+ * The homepage "מבצעים חמים" section: the first starred tree with a story
+ * to tell (an age or a height) gets the story card; every other deal
+ * (already in hotDeals order) a card.
  */
 export function homeDeals(deals: PublicItem[], limit = 6): { story: PublicItem | null; cards: PublicItem[] } {
-  const story = deals.find((d) => d.unique && d.starred) ?? null;
+  const story = deals.find((d) => d.starred && d.kind === "tree" && storyFigure(d) !== null) ?? null;
   return { story, cards: deals.filter((d) => d !== story).slice(0, limit) };
 }
 

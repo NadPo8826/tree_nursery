@@ -3,13 +3,12 @@ import { site } from "@/lib/site";
 import { repo } from "@/lib/db";
 import { siteContent } from "@/data/content";
 import { HorizonCurve } from "@/components/HorizonCurve";
-import { TreeCard } from "@/components/TreeCard";
+import { HomeDeals } from "@/components/catalog/HomeDeals";
 import { Reveal } from "@/components/Reveal";
 import { HeroGallery } from "@/components/HeroGallery";
 import { IsraelMap } from "@/components/IsraelMap";
 import { QuoteCarousel } from "@/components/QuoteCarousel";
-import { hasPromo, isOnSale } from "@/lib/catalog";
-import type { Tree } from "@/lib/types";
+import { getPublicCatalog } from "@/lib/catalog-data";
 import type { ClientEntry } from "@/lib/db";
 
 function SectionHead({ title, sub }: { title: string; sub?: string }) {
@@ -115,82 +114,6 @@ function ClientsRow({
   );
 }
 
-/** Full-width feature card for a lone veteran — a spotlight, not a grid cell. */
-function VeteranSpotlight({
-  tree,
-  showPrices,
-}: {
-  tree: Tree;
-  showPrices: boolean;
-}) {
-  const specs = [
-    tree.ageYears > 0 && `גיל ~${tree.ageYears}`,
-    tree.heightM > 0 && `גובה ${tree.heightM} מ׳`,
-    tree.trunkDiameterCm > 0 && `גזע Ø${tree.trunkDiameterCm} ס״מ`,
-  ].filter(Boolean);
-  const promo = hasPromo(tree);
-
-  return (
-    <Reveal>
-      <Link
-        href={`/tree/${tree.slug}`}
-        className="group grid overflow-hidden rounded-[24px_24px_24px_84px] border-[1.5px] border-line-sand bg-card transition-all hover:-translate-y-1 hover:border-clay hover:shadow-xl hover:shadow-clay/10 md:grid-cols-2"
-      >
-        <div
-          className="min-h-72 bg-cover bg-center md:min-h-[420px]"
-          style={{
-            backgroundImage: tree.photos[0]
-              ? `url(${tree.photos[0]})`
-              : "linear-gradient(170deg,#9aa884,#55614a 70%,#3e4836)",
-          }}
-        />
-        <div className="flex flex-col p-7 md:p-10">
-          <span className="self-start rounded-full bg-soil px-3 py-1 text-xs text-gold-bright">
-            ✦ דייר ותיק — קיים אחד כזה
-          </span>
-          <h3 className="mt-4 font-display text-3xl md:text-4xl">{tree.nameHe}</h3>
-          {tree.speciesLatin && (
-            <p className="mt-1 text-sm italic text-ink-muted" dir="ltr">
-              {tree.speciesLatin}
-            </p>
-          )}
-          {tree.storyHe && (
-            <p className="mt-4 text-sm leading-relaxed text-ink-soft">
-              {tree.storyHe}
-            </p>
-          )}
-          {specs.length > 0 && (
-            <p className="mt-4 text-xs text-ink-muted">{specs.join(" · ")}</p>
-          )}
-          <div className="mt-auto flex items-center justify-between gap-4 pt-6">
-            {showPrices && tree.priceMode !== "hidden" ? (
-              <p className="font-display text-2xl font-semibold text-clay-deep tabular-nums">
-                {promo && (
-                  <span className="me-2 font-body text-base font-normal text-ink-muted line-through">
-                    ₪{tree.price.toLocaleString("he-IL")}
-                  </span>
-                )}
-                ₪{(promo ? tree.promoPrice! : tree.price).toLocaleString("he-IL")}
-              </p>
-            ) : (
-              <p className="text-sm text-ink-muted">למחיר — צרו איתנו קשר</p>
-            )}
-            <span className="flex items-center gap-2 text-sm font-semibold text-clay-deep">
-              להכיר את העץ
-              <span
-                aria-hidden
-                className="grid size-9 place-items-center rounded-full bg-clay text-white transition-transform group-hover:-translate-x-0.5"
-              >
-                ←
-              </span>
-            </span>
-          </div>
-        </div>
-      </Link>
-    </Reveal>
-  );
-}
-
 const processSteps = [
   "שנתיים של הכנת גוש שורשים, בהדרגה",
   "חגירת הגוש, הרמה במנוף והובלה זהירה",
@@ -201,9 +124,9 @@ const processSteps = [
 export const revalidate = 60;
 
 export default async function Home() {
-  const [trees, projects, settings, guides, media, clients, quotes] =
+  const [catalog, projects, settings, guides, media, clients, quotes] =
     await Promise.all([
-      repo.getTrees(),
+      getPublicCatalog(),
       repo.getProjects(),
       repo.getSettings(),
       repo.getGuides(),
@@ -212,23 +135,7 @@ export default async function Home() {
       repo.getQuotes(),
     ]);
   const content = siteContent;
-  // דיירים ותיקים = the unique one-by-one trees; `featured` picks which
-  // of them lead when there are more than three. When none exist the
-  // section falls back to featured stock trees so the homepage never
-  // shows an empty grid.
-  const veterans = trees.filter(
-    (t) => t.saleType === "unique" && t.availability !== "sold",
-  );
-  const hasVeterans = veterans.length > 0;
-  const featuredPool = hasVeterans
-    ? veterans
-    : trees.filter((t) => t.availability !== "sold");
-  const featured = [
-    ...featuredPool.filter((t) => t.featured),
-    ...featuredPool.filter((t) => !t.featured),
-  ].slice(0, 3);
   const guideTeasers = guides.filter((g) => g.published).slice(0, 3);
-  const onSaleTrees = trees.filter(isOnSale);
   const publishedQuotes = quotes.filter((q) => q.published);
   // same rule as /projects: drafts never reach the public map
   const publishedProjects = projects.filter((p) => p.published);
@@ -380,74 +287,16 @@ export default async function Home() {
       </section>
       <HorizonCurve flip fill="var(--color-sand)" />
 
-      {/* FEATURED TREES */}
-      <section id="catalog" className="px-6 py-14 md:px-12">
+      {/* HOT DEALS — promos + the owner's picks (absent when there are none) */}
+      <HomeDeals deals={catalog.deals} />
+
+      {/* CATALOG GATEWAY */}
+      <section id="catalog" className="px-6 pb-14 md:px-12">
         <div className="mx-auto max-w-6xl">
-          <SectionHead
-            title={hasVeterans ? "✦ דיירים ותיקים" : "עצים נבחרים מהקטלוג"}
-            sub={
-              hasVeterans
-                ? "עצים יחידים במינם — כל אחד קיים פעם אחת, עם סיפור משלו, ונמכר אחד־אחד."
-                : "מבחר מתוך העצים הבוגרים שגדלים אצלנו בין השורות."
-            }
-          />
-          {/* one veteran deserves a spotlight, not a lonely grid cell;
-              two sit as a centered pair; three or more fill the grid */}
-          {hasVeterans && featured.length === 1 ? (
-            <VeteranSpotlight tree={featured[0]} showPrices={settings.showPrices} />
-          ) : (
-            <div
-              className={`grid gap-8 ${
-                featured.length === 2
-                  ? "mx-auto max-w-4xl sm:grid-cols-2"
-                  : "sm:grid-cols-2 lg:grid-cols-3"
-              }`}
-            >
-              {featured.map((tree, i) => (
-                <Reveal key={tree.slug} delay={i * 110}>
-                  <TreeCard tree={tree} index={i} showPrices={settings.showPrices} />
-                </Reveal>
-              ))}
-            </div>
-          )}
-
-          {/* SALES — its own gold-framed shelf, only while promos run */}
-          {onSaleTrees.length > 0 && (
-            <Reveal className="mt-14">
-              <div className="rounded-[24px_24px_24px_84px] border-[1.5px] border-gold/70 bg-gradient-to-l from-gold-bright/12 via-transparent to-transparent p-6 sm:p-8">
-                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                  <span className="rounded-full bg-gold-bright px-3 py-1 text-xs font-bold text-soil">
-                    מבצע
-                  </span>
-                  <h2 className="font-display text-2xl">מבצעים והצעות מיוחדות</h2>
-                  <p className="text-sm text-ink-muted">
-                    מבחר עצים במחיר מיוחד, לתקופה מוגבלת.
-                  </p>
-                  <Link
-                    href="/catalog?f=sale"
-                    className="ms-auto text-sm font-semibold text-clay-deep hover:underline"
-                  >
-                    לכל המבצעים ←
-                  </Link>
-                </div>
-                <div className="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-                  {onSaleTrees.slice(0, 3).map((tree, i) => (
-                    <TreeCard
-                      key={tree.slug}
-                      tree={tree}
-                      index={i}
-                      showPrices={settings.showPrices}
-                    />
-                  ))}
-                </div>
-              </div>
-            </Reveal>
-          )}
-
           <Gateway
             href="/catalog"
             title="כל העצים שלנו מחכים בקטלוג"
-            sub="דיירים ותיקים, עצי צל, פרי ונוי — עמוד לכל עץ."
+            sub={`${catalog.categories.slice(0, 4).map((c) => c.nameHe).join(", ")} — עמוד לכל פריט.`}
           />
         </div>
       </section>

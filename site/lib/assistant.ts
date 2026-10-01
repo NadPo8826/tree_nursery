@@ -137,19 +137,19 @@ async function runTool(
     const matches = visible.filter((t) => {
       if (query && !`${t.nameHe} ${t.speciesLatin} ${t.categoryHe} ${t.storyHe} ${t.aiNotesHe}`.includes(query))
         return false;
-      // height is authoritative only for veterans (one specific specimen);
+      // height is authoritative only for one-of-a-kind trees (one specific specimen);
       // stock varieties stay in the results — sizes vary per specimen
       if (maxH && t.saleType === "unique" && t.heightM > maxH) return false;
       return true;
     });
     const list = (matches.length > 0 ? matches : visible).slice(0, 10).map((t) => ({
       name: t.nameHe,
-      // tag number is a per-specimen identity — veterans only
+      // tag number is a per-specimen identity — one-of-a-kind trees only
       code: t.saleType === "unique" ? t.code : undefined,
       latin: t.saleType === "unique" ? t.speciesLatin || undefined : undefined,
       category: t.categoryHe,
-      type: t.saleType === "unique" ? "דייר ותיק — עץ יחיד" : "עץ מלאי",
-      // per-specimen specs go out only for veterans — a stock variety's DB
+      type: t.saleType === "unique" ? "עץ יחיד — עץ ספציפי" : "עץ מלאי",
+      // per-specimen specs go out only for one-of-a-kind trees — a stock variety's DB
       // values (if any linger) are not facts the AI may state
       height_m: t.saleType === "unique" ? t.heightM || undefined : undefined,
       trunk_cm: t.saleType === "unique" ? t.trunkDiameterCm || undefined : undefined,

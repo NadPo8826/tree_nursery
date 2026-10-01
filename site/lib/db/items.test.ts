@@ -94,10 +94,4 @@ describe("categories", () => {
     repo.deleteCategory("השקיה");
     expect(repo.getCategory("השקיה")).toBeUndefined();
   });
-
-  it("keeps the veterans system flag", () => {
-    const { repo } = setup();
-    repo.upsertCategory(makeCategory({ slug: "דיירים-ותיקים", nameHe: "דיירים ותיקים", system: "veterans", sort: 0 }));
-    expect(repo.getCategory("דיירים-ותיקים")?.system).toBe("veterans");
-  });
 });

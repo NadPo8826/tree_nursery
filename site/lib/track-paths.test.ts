@@ -10,7 +10,7 @@ import {
 const known: KnownPages = {
   trees: new Set(["carob", "ancient-olive-214"]),
   products: new Set(["drip-kit"]),
-  categories: new Set(["עצי-צל", "דיירים-ותיקים"]),
+  categories: new Set(["עצי-צל", "עצי-זית"]),
   guides: new Set(["how-to-choose"]),
 };
 

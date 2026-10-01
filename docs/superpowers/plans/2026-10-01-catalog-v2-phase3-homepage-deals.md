@@ -119,3 +119,23 @@ Contracts (mockups HomeDeals / DesktopHome):
 - [ ] **Step 2: Verify** — `npx tsc --noEmit`, `npx vitest run`, eslint on changed files; dev server: `/` at 375 and 1280 (`shot.mjs`): section visible, story card + cards swipe, no overflow; nav "מבצעים" → scrolls to `#deals`; with the current data: story = זית סורי עתיק (starred veteran), cards = חרוב מצוי (★), כליל החורש (-18%), תפוז ולנסיה (-10%).
 - [ ] **Step 3:** `QA-CHECKLIST.md` phase 3 items; `PLAN.md` status.
 - [ ] **Step 4: Commit** — `git commit -m "Homepage: מבצעים חמים — veteran story card and promo cards; nav follows the deals"`
+
+---
+
+### Task 3: Retire "דיירים ותיקים" (owner decision 2026-10-01)
+
+Owner: "get rid of everything related to the term 'דיירים ותיקים' — starred items and promotions are enough."
+
+**Interpretation (stated to the owner):** the term, the built-in category/shelf/page/chip, the "✦ דייר ותיק" badge and the "עץ ייחודי" quick filter leave the site and the AI/bot texts. The *one-of-a-kind* attribute (`unique`: quantity 1, tag number, per-tree specs) stays as an unnamed attribute, because removing it breaks those trees' pages and quotes.
+
+**Changes:**
+- `public-catalog.ts`: no `system` on `PublicCategory`; counts/members/shelves are plain per-category (unique trees sit on their own category shelf); categories with a legacy `system` value are ignored; `QuickFilter = "sale" | "star"`.
+- `catalog.ts`: `hotDeals` order = starred (catalog order) → promos by percent desc; remove `VETERANS_CATEGORY`, `veteransShelf`.
+- `home-deals.ts`: story card = first starred **tree** that has a story figure (age or height).
+- Storage: schema v3 deletes `categories WHERE system IS NOT NULL` (the built-in category never holds items); `Category.system` leaves the type; `import.ts` stops creating it; `validateCategory` drops the system field.
+- UI: remove badges/✦/chip; `RequestListSheet` shows "עץ מס׳ N" for unique trees; Gateway/meta copy; delete the unused `TreeCard`.
+- Redirect: `/olive-tree` → `/catalog/עצי-זית`.
+- AI/bot/admin labels: "דייר ותיק" → "עץ יחיד".
+- Docs: spec §1/§2/§4/§5/§11, PLAN, QA.
+
+**Tests (RED first):** public-catalog (categories, shelves, members, filters, legacy system row ignored), catalog-rules (hotDeals order), home-deals (story = starred tree with figure, not only unique), sqlite (schema v3 drops the built-in category), migrate-json (no veterans category created), items (system test removed).

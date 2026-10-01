@@ -47,7 +47,7 @@ describe("migrateJsonFile", () => {
 
     const db = t.track(openDatabase(dir, { mustExist: true }));
     const items = createItemRepo(db);
-    expect(items.getCategory("דיירים-ותיקים")?.system).toBe("veterans");
+    expect(items.listCategories().map((c) => c.nameHe)).not.toContain("דיירים ותיקים"); // no built-in category any more
     expect(items.getItem("ancient-olive-214")).toMatchObject({ unique: true, starred: true, availability: "available", tagCode: "214" });
     const judas = items.getItem("judas-tree")!;
     expect(judas).toMatchObject({ nameHe: "כליל החורש", availability: "sold", promo: { percent: 18 }, photos: [] });

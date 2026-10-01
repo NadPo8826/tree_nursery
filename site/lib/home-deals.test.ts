@@ -12,12 +12,17 @@ const judas = makeItem({ slug: "judas", nameHe: "כליל", promo: { percent: 18
 const star = makeItem({ slug: "star", nameHe: "אלון", starred: true });
 
 describe("homeDeals", () => {
-  it("lifts the first starred veteran into the story card", () => {
+  it("lifts the first starred tree with a story figure into the story card", () => {
     const { story, cards } = homeDeals(build([olive, judas, star]).deals);
     expect(story?.slug).toBe("olive");
     expect(cards.map((c) => c.slug)).toEqual(["star", "judas"]);
   });
-  it("without a starred veteran every deal is a card", () => {
+  it("a starred stock tree with a height qualifies; a starred item with nothing to tell stays a card", () => {
+    const tall = makeItem({ slug: "tall", nameHe: "ברוש", starred: true, heightM: 6 });
+    expect(homeDeals(build([star, tall]).deals).story?.slug).toBe("tall");
+    expect(homeDeals(build([star]).deals).story).toBeNull();
+  });
+  it("without a starred tree every deal is a card", () => {
     const { story, cards } = homeDeals(build([judas, star]).deals);
     expect(story).toBeNull();
     expect(cards).toHaveLength(2);

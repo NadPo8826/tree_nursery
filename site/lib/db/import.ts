@@ -10,9 +10,6 @@ import { createSyncStore, ensureCategoryForName } from "./sqlite-store";
 import type { DbShape, Lead, Reminder } from "./store";
 import { itemFromTree, legacyPromo } from "./tree-adapter";
 
-export const VETERANS_SLUG = "דיירים-ותיקים";
-export const VETERANS_INTRO = "עצים יחידים במינם — כל אחד קיים פעם אחת, עם סיפור משלו, ונמכר אחד־אחד.";
-
 export type ImportCounts = Record<
   "categories" | "items" | "leads" | "reminders" | "guides" | "projects" | "testimonials" | "clients",
   number
@@ -88,14 +85,6 @@ export function importDbShape(db: Db, shape: DbShape, report: string[]): ImportC
     clients: 0,
   };
 
-  items.upsertCategory({
-    slug: VETERANS_SLUG,
-    nameHe: "דיירים ותיקים",
-    kind: "tree",
-    introHe: VETERANS_INTRO,
-    sort: 0,
-    system: "veterans",
-  });
   const reportedCategories = new Set<string>();
   shape.trees.forEach((tree, i) => {
     if (hasHiddenChars(tree.categoryHe) && !reportedCategories.has(tree.categoryHe)) {

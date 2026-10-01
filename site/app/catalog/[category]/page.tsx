@@ -17,7 +17,7 @@ import { ResultsGrid } from "@/components/catalog/ResultsGrid";
 import { SearchBox } from "@/components/catalog/SearchBox";
 
 /**
- * A category landing page (עצי-זית, השקיה…, and the built-in דיירים-ותיקים):
+ * A category landing page (עצי-זית, השקיה…):
  * the owner's intro, the category's items, quick filters. Serves search
  * engines and the chips on /catalog alike.
  */
@@ -62,7 +62,6 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   const filtered = isFiltered(query);
   const shown = filtered ? filterItems(members, query) : members;
   const base = siteUrl();
-  const isVeterans = category.system === "veterans";
 
   const itemListJsonLd = {
     "@context": "https://schema.org",
@@ -91,7 +90,6 @@ export default async function CategoryPage({ params, searchParams }: Props) {
       <div className="md:flex md:items-end md:justify-between md:gap-10">
         <div>
           <h1 className="font-display text-[30px] leading-tight md:text-[42px]">
-            {isVeterans && <span className="text-gold">✦ </span>}
             {category.nameHe}
           </h1>
           {category.introHe && (

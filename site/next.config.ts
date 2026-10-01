@@ -53,7 +53,7 @@ const oldSiteRedirects = [
   { source: "/citrustrees1", destination: `/catalog/${encodeURIComponent("עצי-פרי-והדר")}` },
   { source: "/fruit-trees", destination: `/catalog/${encodeURIComponent("עצי-פרי-והדר")}` },
   { source: "/olive-trees", destination: `/catalog/${encodeURIComponent("עצי-זית")}` },
-  { source: "/olive-tree", destination: `/catalog/${encodeURIComponent("דיירים-ותיקים")}` },
+  { source: "/olive-tree", destination: `/catalog/${encodeURIComponent("עצי-זית")}` },
   { source: "/ornamental-trees", destination: `/catalog/${encodeURIComponent("עצי-נוי")}` },
   { source: "/tropicaltrees", destination: "/catalog" },
   { source: "/decoratedolivetree", destination: "/catalog" },

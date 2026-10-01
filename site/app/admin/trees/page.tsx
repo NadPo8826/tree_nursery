@@ -50,7 +50,7 @@ export default async function AdminTreesPage() {
                         : "bg-soil text-gold-bright"
                     }`}
                   >
-                    {tree.availability === "sold" ? "מוסתר" : "✦ דייר ותיק"}
+                    {tree.availability === "sold" ? "מוסתר" : "עץ יחיד"}
                   </span>
                 ) : (
                   <span
@@ -86,7 +86,7 @@ export default async function AdminTreesPage() {
                 אופן מכירה
                 <select name="saleType" defaultValue={tree.saleType} className="admin-input">
                   <option value="stock">עץ מלאי — נמכר בכמויות</option>
-                  <option value="unique">✦ דייר ותיק — עץ יחיד, נמכר אחד־אחד</option>
+                  <option value="unique">✦ עץ יחיד — נמכר אחד־אחד</option>
                 </select>
               </label>
               <label className="block text-xs text-ink-muted">
@@ -122,7 +122,7 @@ export default async function AdminTreesPage() {
                   </select>
                 </label>
               )}
-              {/* detailed specs are a veteran's story — stock varieties stay lean.
+              {/* detailed specs are a one-of-a-kind tree's story — stock varieties stay lean.
                   empty values are simply not shown on the site */}
               {tree.saleType === "unique" && (
                 <>
@@ -268,7 +268,7 @@ export default async function AdminTreesPage() {
             אופן מכירה
             <select name="saleType" defaultValue="stock" className="admin-input">
               <option value="stock">עץ מלאי — נמכר בכמויות</option>
-              <option value="unique">✦ דייר ותיק — עץ יחיד</option>
+              <option value="unique">עץ יחיד</option>
             </select>
           </label>
           <label className="block text-xs text-ink-muted">

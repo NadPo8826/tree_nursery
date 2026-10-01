@@ -118,7 +118,6 @@ function ItemPage({
 
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            {item.unique && <span className={`${badge} bg-soil text-gold-bright`}>✦ דייר ותיק — עץ יחיד במינו</span>}
             {item.starred && <span className={`${badge} bg-soil text-gold-bright`}>★ בחירת המשתלה</span>}
             {item.promo && (
               <span className={`${badge} bg-clay-deep text-white`}>

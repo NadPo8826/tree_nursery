@@ -26,7 +26,7 @@ export const metadata: Metadata = siteMetadata();
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [settings, catalog] = await Promise.all([repo.getSettings(), getPublicCatalog()]);
-  const hasSales = catalog.items.some((i) => i.promo && i.availability === "available");
+  const hasDeals = catalog.deals.length > 0;
   // GardenStore schema — sitewide local-business signal for search engines
   const jsonLd = {
     "@context": "https://schema.org",
@@ -52,7 +52,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
         <RequestListProvider whatsapp={settings.whatsapp}>
-          <SiteNav hasSales={hasSales} />
+          <SiteNav hasDeals={hasDeals} />
           <main className="flex-1">{children}</main>
           <SiteFooter />
         </RequestListProvider>

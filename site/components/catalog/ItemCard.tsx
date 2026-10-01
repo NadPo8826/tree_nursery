@@ -40,7 +40,6 @@ function Badges({ item, compact }: { item: PublicItem; compact: boolean }) {
       {item.starred && (
         <span className={`${badge} bg-soil text-gold-bright`}>{compact ? "★" : "★ בחירת המשתלה"}</span>
       )}
-      {item.unique && !item.starred && <span className={`${badge} bg-soil text-gold-bright`}>✦ דייר ותיק</span>}
     </div>
   );
 }

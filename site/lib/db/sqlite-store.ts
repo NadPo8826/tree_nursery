@@ -29,7 +29,7 @@ export type SyncStore = {
 export function ensureCategoryForName(items: ItemRepo, name: string): string {
   const clean = cleanText(name) || "ללא קטגוריה";
   const categories = items.listCategories();
-  const found = categories.find((c) => c.nameHe === clean && !c.system);
+  const found = categories.find((c) => c.nameHe === clean);
   if (found) return found.slug;
   const base = toCategorySlug(clean);
   let slug = base;
