@@ -41,11 +41,7 @@ export async function GET(req: NextRequest) {
     logTelegram("cron", lines[0]);
     await tgSendToAdmins(lines.join("\n"));
   }
-  if (due.length > 0) {
-    await repo.saveReminders(
-      reminders.map((r) => (due.some((d) => d.id === r.id) ? { ...r, done: true } : r)),
-    );
-  }
+  if (due.length > 0) await repo.markRemindersDone(due.map((r) => r.id));
 
   // --- stuck leads: real-time nag, once per lead -----------------------
   const nagMs = settings.nagAfterHours > 0 ? settings.nagAfterHours * 3_600_000 : 0;
@@ -231,7 +227,7 @@ export async function GET(req: NextRequest) {
   }
 
   // --- nightly file-store backup (Supabase has its own managed backups) --
-  const usesFileStore = !process.env.SUPABASE_URL;
+  const usesFileStore = true; // replaced by the SQLite backup in phase 1 task 8
   if (usesFileStore && state.lastBackupDate !== ilDate) {
     try {
       const dbPath = path.join(process.cwd(), ".data", "db.json");

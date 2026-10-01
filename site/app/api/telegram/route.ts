@@ -278,18 +278,14 @@ async function handleUpdate(update: TgUpdate): Promise<unknown> {
       await tgSend(cbChatId, msg);
     } else if (action === "rm") {
       const hours = Number(arg2) || 3;
-      const reminders = await repo.getReminders();
-      await repo.saveReminders([
-        ...reminders,
-        {
-          id: randomUUID(),
-          createdAt: new Date().toISOString(),
-          dueAt: new Date(Date.now() + hours * 3_600_000).toISOString(),
-          noteHe: `לחזור אל ${lead.name} (${lead.phone})`,
-          leadId: lead.id,
-          done: false,
-        },
-      ]);
+      await repo.addReminder({
+        id: randomUUID(),
+        createdAt: new Date().toISOString(),
+        dueAt: new Date(Date.now() + hours * 3_600_000).toISOString(),
+        noteHe: `לחזור אל ${lead.name} (${lead.phone})`,
+        leadId: lead.id,
+        done: false,
+      });
       await tgAnswerCallback(cb.id, "תזכורת נקבעה ⏰");
       const msg = `⏰ אזכיר לך לחזור אל ${lead.name} בעוד ${hours} שעות.`;
       logTelegram("out", msg, cbChatId);

@@ -707,8 +707,7 @@ async function runTool(
       leadId,
       done: false,
     };
-    const reminders = await repo.getReminders();
-    await repo.saveReminders([...reminders, reminder]);
+    await repo.addReminder(reminder);
     return JSON.stringify({ ok: true, due_at_israel_time: ilTime(reminder.dueAt) });
   }
 

@@ -14,7 +14,7 @@ import { trees as seedTrees } from "@/data/trees";
 import { quotes as seedQuotes } from "@/data/quotes";
 import { guides as seedGuides } from "@/data/guides";
 import { projects as seedProjects } from "@/data/projects";
-import { site } from "@/lib/site";
+import { defaultSettings } from "./defaults";
 import { mergePageviews } from "@/lib/track-paths";
 
 /**
@@ -24,39 +24,6 @@ import { mergePageviews } from "@/lib/track-paths";
  */
 const DB_PATH = path.join(process.cwd(), ".data", "db.json");
 
-const defaultSettings: Settings = {
-  siteName: site.name,
-  tagline: site.tagline,
-  phone: "04-6300000",
-  proPhone: "04-6300001",
-  whatsapp: "9725200000000", // international format, no plus
-  email: "info@example.co.il",
-  hoursHe: "א׳–ה׳ 8:00–16:00 · ו׳ 8:00–12:00 · בתיאום מראש",
-  addressHe: "",
-  navCoords: "",
-  dunams: 120,
-  speciesCount: 38,
-  showPrices: true,
-  aiProvider: "anthropic",
-  aiModel: "claude-sonnet-5",
-  aiSecretaryModel: "claude-opus-5",
-  aiDailyLimit: 400,
-  aiIpDailyLimit: 60,
-  aiIpMinuteLimit: 8,
-  // Deliberately empty: only the owner writes facts about the nursery.
-  // Until filled in /admin/ai, the AI refers such questions to the phone.
-  aiInfoHe: "",
-  aiPrompts: { ...emptyAiPrompts },
-  showQuotes: true,
-  showClients: true,
-  telegramAdminIds: "",
-  digestHour: 8,
-  nagAfterHours: 48,
-  quoteTemplateHe: "",
-  weeklyDay: 5, // Friday
-  weeklyHour: 9,
-  convoTimeoutMin: 30,
-};
 
 const emptyTelegramState = { lastDigestDate: "", naggedLeadIds: [] };
 
@@ -378,9 +345,14 @@ export const fileRepo: Repo = {
   async getReminders() {
     return (await load()).reminders;
   },
-  async saveReminders(reminders) {
+  async addReminder(reminder) {
     await mutate(async (db) => {
-      db.reminders = reminders;
+      db.reminders.push(reminder);
+    });
+  },
+  async markRemindersDone(ids) {
+    await mutate(async (db) => {
+      for (const r of db.reminders) if (ids.includes(r.id)) r.done = true;
     });
   },
 };

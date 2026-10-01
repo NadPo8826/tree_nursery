@@ -216,8 +216,8 @@ export interface DbShape {
 }
 
 /**
- * Storage backend contract. Implemented by the local file store (zero-setup
- * dev) and by Supabase (production) — chosen in lib/db/index.ts by env vars.
+ * Storage backend contract — implemented by the SQLite store
+ * (lib/db/sqlite-store.ts).
  */
 export interface Repo {
   getTrees(): Promise<Tree[]>;
@@ -246,7 +246,9 @@ export interface Repo {
   saveMedia(media: SiteMedia): Promise<void>;
 
   getReminders(): Promise<Reminder[]>;
-  saveReminders(reminders: Reminder[]): Promise<void>;
+  /** Row-level writes: concurrent callers (cron, bot, buttons) never overwrite each other. */
+  addReminder(reminder: Reminder): Promise<void>;
+  markRemindersDone(ids: string[]): Promise<void>;
 
   getAiFeedback(): Promise<AiFeedback>;
   addAiFeedbackVote(key: string, vote: "up" | "down"): Promise<void>;
