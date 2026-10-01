@@ -8,7 +8,7 @@
 
 **Decisions:** the catalog becomes a store-look catalog that ends in a quote request (no online payments). "מבצעים חמים" replaces the veterans homepage section: a deals shelf (homepage + top of catalog) of promo items + owner-starred items ("★ בחירת המשתלה"); veterans stay as a one-of-a-kind badge/filter. Items get size options (label + price each). Promos = % off the item + optional end date (auto-expires). Database moves from the JSON file to SQLite; the drifted Supabase backend is dropped. Catalog v2 includes a visual redesign of the catalog surfaces (mockups approved before the spec).
 
-**A. Urgent fixes (now):**
+**A. Urgent fixes — ✅ done 2026-10-01** (Next 16.3.8, 0 audit findings; Vitest suite added, run in CI). Pending: owner live-tests the ✅ approval buttons in Telegram.
 - Upgrade Next.js to a patched release (critical RCE advisories), `npm audit fix`.
 - Uploads served from a data folder via a route (in prod, `next start` indexes `public/` only at boot → new uploads 404); validate slugs used in filenames.
 - Page-view tracker: count real pages only, cap distinct paths, batch writes (no whole-DB rewrite per visit).
