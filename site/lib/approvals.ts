@@ -83,6 +83,21 @@ export function takePending(id: string, chatId: string, now = Date.now()): TakeR
   return { ok: true, action };
 }
 
+/**
+ * Whether this chat already has a catalog change waiting for an item: a
+ * second plan for the same item would carry the same rev and be refused
+ * after the first ✅ — so the secretary asks to combine or wait instead.
+ */
+export function hasPendingFor(chatId: string, slug: string, now = Date.now()): boolean {
+  prune(now);
+  for (const a of pending.values()) {
+    if (a.chatId !== chatId) continue;
+    const target = (a.input.slug ?? (a.input.item as { slug?: unknown } | undefined)?.slug) as unknown;
+    if (target === slug) return true;
+  }
+  return false;
+}
+
 /** Test helper. */
 export function clearPending(): void {
   pending.clear();

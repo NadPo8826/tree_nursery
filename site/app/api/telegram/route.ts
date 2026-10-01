@@ -141,9 +141,15 @@ async function sendApprovalRequest(chatId: string | number, action: PendingActio
       { text: "✖ ביטול", callback_data: `rj:${action.id}` },
     ],
   ];
-  // photo changes are approved looking at the photo itself (spec §8.4)
-  if (action.tool === "set_item_photo") {
-    const file = uploadedPhotoFile(String(action.input.photoUrl ?? ""));
+  // anything that puts a photo on the site is approved looking at the photo itself (spec §8.4)
+  const photoUrl =
+    action.tool === "set_item_photo"
+      ? action.input.photoUrl
+      : action.tool === "create_item"
+        ? (action.input.item as { photos?: string[] } | undefined)?.photos?.[0]
+        : undefined;
+  if (photoUrl) {
+    const file = uploadedPhotoFile(String(photoUrl));
     if (file && (await tgSendPhoto(chatId, file, text, keyboard))) return;
   }
   await tgSend(chatId, text, keyboard);

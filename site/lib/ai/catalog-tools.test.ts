@@ -96,6 +96,24 @@ describe("search", () => {
     expect(out.items).toEqual([]);
     expect(out.catalog_overview.map((i: { name: string }) => i.name)).toEqual(["אלון התבור", "אלון מצוי"]); // catalog order
   });
+  it("finds items by what they are (description, care notes, sizes) and by any word, best match first", () => {
+    const shade = makeItem({ slug: "carob", nameHe: "חרוב מצוי", descriptionHe: "נותן צל רחב לחצר", aiNotesHe: "מתאים לגינה קטנה" });
+    const olive = makeItem({ slug: "olive", nameHe: "זית סורי עתיק" });
+    const all = [...items, shade, olive];
+    const names = (q: string) =>
+      JSON.parse(searchForVisitor(all, cats, { showPrices: true }, today, q, undefined)).items.map((i: { name: string }) => i.name);
+    expect(names("צל")).toContain("חרוב מצוי");
+    expect(names("גינה קטנה")).toEqual(["חרוב מצוי"]);
+    expect(names("עץ זית")[0]).toBe("זית סורי עתיק");
+    const out = JSON.parse(searchForVisitor(all, cats, { showPrices: true }, today, "", undefined));
+    expect(out.total).toBe(4); // visible items in all (the hidden one excluded)
+  });
+  it("promo prices say they already include the discount, with the original price", () => {
+    const sale = makeItem({ slug: "judas", nameHe: "כליל החורש", promo: { percent: 10 }, options: [{ id: "m", labelHe: "", specHe: "", price: 3900, sort: 0 }] });
+    const out = JSON.parse(searchForVisitor([sale], cats, { showPrices: true }, today, "", undefined));
+    expect(out.items[0].sizes[0]).toEqual({ label: "", spec: "", price: 3510, was: 3900 });
+    expect(out.prices_note).toContain("כבר כולל");
+  });
   it("owner search includes hidden items with raw prices and slugs", () => {
     const out = JSON.parse(searchForOwner(items, cats, today, "סודי", undefined));
     expect(out.items[0]).toMatchObject({ slug: "secret", availability: "מוסתר" });
@@ -119,6 +137,15 @@ describe("plans never write and say everything", () => {
     expect("summaryHe" in p && p.summaryHe).toContain("אזל");
     expect(planUpdateItem(items, { item: "kermes-oak", price: 3500 }, today)).toMatchObject({ candidates: ["קטן", "גדול"] });
     expect(planUpdateItem(items, { item: "kermes-oak" }, today)).toMatchObject({ error: expect.any(String) });
+  });
+  it("update_item changes several sizes in one preview (one approval)", () => {
+    const p = planUpdateItem(items, { item: "kermes-oak", prices: [{ option: "קטן", price: 3500 }, { option: "גדול", price: 6000 }] }, today);
+    expect("summaryHe" in p && p.summaryHe).toContain("קטן: ₪3,900 → ₪3,500");
+    expect("summaryHe" in p && p.summaryHe).toContain("גדול: אין מחיר → ₪6,000");
+    expect("resolved" in p && p.resolved.prices).toEqual([
+      { optionId: "s", price: 3500 },
+      { optionId: "l", price: 6000 },
+    ]);
   });
   it("set_star refuses a no-op", () => {
     expect(planSetStar(items, { item: "kermes-oak", on: true })).toMatchObject({ resolved: { slug: "kermes-oak", starred: true } });
@@ -164,6 +191,13 @@ describe("apply", () => {
     const refused = await applyCatalogPlan("set_star", stale.resolved, repo, today);
     expect(refused).toMatchObject({ changed: false, text: expect.stringContaining("השתנה בינתיים") });
     expect((await repo.getItem("kermes-oak"))?.starred).toBe(false);
+  });
+  it("applies a multi-size price change in one write", async () => {
+    const repo = await seeded();
+    const plan = planUpdateItem(await repo.getItems(), { item: "kermes-oak", prices: [{ option: "קטן", price: 3500 }, { option: "גדול", price: 6000 }] }, today);
+    if (!("resolved" in plan)) throw new Error(JSON.stringify(plan));
+    expect((await applyCatalogPlan("update_item", plan.resolved, repo, today)).changed).toBe(true);
+    expect((await repo.getItem("kermes-oak"))?.options.map((o) => o.price)).toEqual([3500, 6000]);
   });
   it("creates a planned item", async () => {
     const repo = await seeded();

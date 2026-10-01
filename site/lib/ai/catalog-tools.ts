@@ -4,7 +4,7 @@ import { cleanText, validateItem } from "@/lib/catalog-validate";
 import { ItemConflictError } from "@/lib/db/items";
 import type { Repo } from "@/lib/db/store";
 import { formatIls, promoEnds } from "@/lib/format";
-import { buildPublicCatalog } from "@/lib/public-catalog";
+import { buildPublicCatalog, type PublicItem } from "@/lib/public-catalog";
 import type { Availability, CatalogItem, Category, ItemKind, ItemOption, Promo } from "@/lib/types";
 import { isUploadedPhoto } from "@/lib/uploads";
 
@@ -94,20 +94,28 @@ export function searchForVisitor(
   maxHeightM?: number,
 ): string {
   const notes = new Map(items.map((i) => [i.slug, i.aiNotesHe]));
-  const q = fold(query ?? "");
+  // any word counts ("עץ זית", "גינה קטנה"); a hit in the name, Latin name or
+  // category weighs more than one in the description, care notes or sizes
+  const words = fold(query ?? "").split(/\s+/).filter((w) => w.length >= 2);
+  const score = (i: PublicItem): number =>
+    words.reduce((sum, w) => {
+      if ([i.nameHe, i.speciesLatin, i.categoryName].some((f) => fold(f).includes(w))) return sum + 3;
+      const more = [i.descriptionHe, notes.get(i.slug) ?? "", ...i.options.flatMap((o) => [o.labelHe, o.specHe])];
+      return more.some((f) => fold(f).includes(w)) ? sum + 1 : sum;
+    }, 0);
   const visible = buildPublicCatalog(items, categories, settings, today).items;
-  const found = visible.filter(
-    (i) =>
-      (!kind || i.kind === kind) &&
-      (!q || [i.nameHe, i.speciesLatin, i.categoryName].some((f) => fold(f).includes(q))) &&
-      (!maxHeightM || !i.unique || !i.heightM || i.heightM <= maxHeightM),
-  );
+  const found = visible
+    .filter((i) => (!kind || i.kind === kind) && (!maxHeightM || !i.unique || !i.heightM || i.heightM <= maxHeightM))
+    .map((i) => ({ i, s: words.length ? score(i) : 1 }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .map((x) => x.i);
   const top = found.slice(0, 8).map((i) => ({
     name: i.nameHe,
     kind: i.kind === "product" ? "מוצר" : "עץ",
     category: i.categoryName,
     ...(i.unique && { one_of_a_kind: true, tag: i.tagCode || undefined, height_m: i.heightM, age_years: i.ageYears }),
-    sizes: i.options.map((o) => ({ label: o.labelHe, spec: o.specHe, price: o.price })),
+    sizes: i.options.map((o) => ({ label: o.labelHe, spec: o.specHe, price: o.price, ...(o.was !== null && { was: o.was }) })),
     ...(i.promo && { promo: { percent: i.promo.percent, ...(i.promo.endsOn && { ends: i.promo.endsOn }) } }),
     availability: i.availability === "available" ? "במלאי" : "אזל",
     description: cut(i.descriptionHe, 200),
@@ -117,6 +125,11 @@ export function searchForVisitor(
   return capped(
     (n) => ({
       items: top.slice(0, n),
+      total: found.length,
+      ...(top.some((t) => t.promo) &&
+        settings.showPrices && {
+          prices_note: "price כבר כולל את הנחת המבצע — אל תוריד שוב; was הוא המחיר המקורי לפני ההנחה",
+        }),
       ...(found.length === 0 && {
         note: "לא נמצא בקטלוג — אל תמציא; הצע חלופה מהרשימה אם מתאימה, או להשאיר פרטים ונבדוק",
         catalog_overview: visible.slice(0, 12).map((i) => ({ name: i.nameHe, category: i.categoryName })),
@@ -178,8 +191,8 @@ const tooLong = <R>(p: Plan<R>): PlanResult<R> => (p.summaryHe.length > PREVIEW_
 export interface UpdateItemResolved {
   slug: string;
   rev: number;
-  optionId?: string;
-  price?: number;
+  /** Every size whose price changes — several sizes go in one preview and one approval. */
+  prices: { optionId: string; price: number }[];
   availability?: Availability;
 }
 
@@ -187,19 +200,26 @@ export function planUpdateItem(items: CatalogItem[], input: Record<string, unkno
   const ref = resolveItemRef(items, String(input.item ?? ""), { includeHidden: true });
   if (!ref.ok) return refError(ref);
   const item = ref.value;
-  const resolved: UpdateItemResolved = { slug: item.slug, rev: item.rev };
+  const resolved: UpdateItemResolved = { slug: item.slug, rev: item.rev, prices: [] };
   const lines: string[] = [];
-  if (input.price !== undefined && input.price !== null) {
-    const opt = resolveOptionRef(item, input.option === undefined ? undefined : String(input.option));
+  // one size (option + price) or several (prices: [{option, price}])
+  const requested: { option?: unknown; price?: unknown }[] = Array.isArray(input.prices)
+    ? (input.prices as unknown[]).filter((x): x is { option?: unknown; price?: unknown } => !!x && typeof x === "object")
+    : input.price !== undefined && input.price !== null
+      ? [{ option: input.option, price: input.price }]
+      : [];
+  for (const r of requested) {
+    const opt = resolveOptionRef(item, r.option === undefined || r.option === null ? undefined : String(r.option));
     if (!opt.ok) return refError(opt);
-    const price = Number(input.price);
+    const price = Number(r.price);
     if (!Number.isInteger(price) || price < 1 || price > 5_000_000) return { error: "מחיר בשקלים שלמים, 1–5,000,000" };
+    if (resolved.prices.some((x) => x.optionId === opt.value.id)) return { error: `הגודל „${opt.value.labelHe}” מופיע פעמיים` };
     const name = opt.value.labelHe || "מחיר";
     lines.push(`${name}: ${opt.value.price === null ? "אין מחיר" : formatIls(opt.value.price)} → ${formatIls(price)}`);
     if (isPromoActive(item, today)) {
-      lines.push(`באתר, עם המבצע (${item.promo!.percent}%): ${formatIls(effectivePrice({ price }, item, today)!)}`);
+      lines.push(`  באתר, עם המבצע (${item.promo!.percent}%): ${formatIls(effectivePrice({ price }, item, today)!)}`);
     }
-    Object.assign(resolved, { optionId: opt.value.id, price });
+    resolved.prices.push({ optionId: opt.value.id, price });
   }
   if (input.availability !== undefined) {
     const a = String(input.availability) as Availability;
@@ -407,7 +427,10 @@ export async function applyCatalogPlan(
       const u = resolved as UpdateItemResolved;
       next = {
         ...item,
-        options: item.options.map((o) => (u.optionId && o.id === u.optionId && u.price !== undefined ? { ...o, price: u.price } : o)),
+        options: item.options.map((o) => {
+          const change = u.prices.find((x) => x.optionId === o.id);
+          return change ? { ...o, price: change.price } : o;
+        }),
         ...(u.availability && { availability: u.availability }),
       };
       done = `✅ עודכן „${item.nameHe}”`;

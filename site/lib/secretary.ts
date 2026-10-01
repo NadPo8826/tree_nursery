@@ -28,6 +28,7 @@ import {
 import { runToolLoop } from "@/lib/ai/tool-loop";
 import {
   isGatedTool,
+  hasPendingFor,
   stagePending,
   type GatedTool,
   type PendingAction,
@@ -239,6 +240,16 @@ const tools: Anthropic.Tool[] = [
         item: { type: "string", description: "שם הפריט או המזהה (slug)" },
         option: { type: "string", description: "שם הגודל (רשות כשיש לפריט גודל אחד)" },
         price: { type: "number", description: "מחיר חדש בשקלים שלמים (רשות)" },
+        prices: {
+          type: "array",
+          description: "כמה גדלים בבת אחת — אישור אחד לכולם (רשות, במקום option/price)",
+          items: {
+            type: "object",
+            properties: { option: { type: "string" }, price: { type: "number" } },
+            required: ["option", "price"],
+            additionalProperties: false,
+          },
+        },
         availability: { type: "string", enum: ["available", "sold", "hidden"], description: "במלאי / אזל / מוסתר (רשות)" },
       },
       required: ["item"],
@@ -483,6 +494,13 @@ async function runTool(
   if (isGatedTool(name)) {
     const plan = await GATED[name].plan(input);
     if ("error" in plan) return JSON.stringify(plan); // with candidates when the reference was ambiguous
+    const slug = (plan.resolved as { slug?: unknown }).slug;
+    if (name !== "send_quote_email" && typeof slug === "string" && hasPendingFor(String(ctx.chatId), slug)) {
+      return JSON.stringify({
+        error:
+          "כבר ממתין לאישור הבעלים שינוי לפריט הזה. שני שינויים נפרדים לאותו פריט ייכשלו באישור השני — אחד את השינויים לבקשה אחת (update_item מקבל כמה גדלים ב־prices), או בקש מהבעלים לאשר את הקיים ואז המשך.",
+      });
+    }
     const action = stagePending(ctx.chatId, name, plan.resolved as Record<string, unknown>, plan.summaryHe);
     ctx.staged.push(action);
     return JSON.stringify({

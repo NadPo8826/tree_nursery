@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { APPROVAL_TTL_MS, clearPending, isGatedTool, stagePending, takePending } from "@/lib/approvals";
+import { APPROVAL_TTL_MS, clearPending, hasPendingFor, isGatedTool, stagePending, takePending } from "@/lib/approvals";
 
 const T0 = 1_000_000;
 
@@ -49,5 +49,14 @@ describe("owner approvals", () => {
     for (const t of ["update_tree", "create_tree", "set_tree_photo", "search_catalog", "list_deals"]) {
       expect(isGatedTool(t), t).toBe(false);
     }
+  });
+
+  it("knows when an item already has a change waiting in this chat", () => {
+    const a = stagePending("42", "set_promo", { slug: "oak", rev: 1 }, "s", T0);
+    expect(hasPendingFor("42", "oak", T0)).toBe(true);
+    expect(hasPendingFor("99", "oak", T0)).toBe(false);
+    expect(hasPendingFor("42", "pine", T0)).toBe(false);
+    takePending(a.id, "42", T0);
+    expect(hasPendingFor("42", "oak", T0)).toBe(false);
   });
 });

@@ -22,16 +22,26 @@ interface GeminiContent {
   parts: GeminiPart[];
 }
 
-/** Gemini's OpenAPI-subset schema doesn't know additionalProperties. */
-function toGeminiSchema(schema: Record<string, unknown>): Record<string, unknown> {
-  const { additionalProperties: _drop, ...rest } = schema;
-  const clean: Record<string, unknown> = { ...rest };
-  if (clean.properties) {
-    clean.properties = Object.fromEntries(
-      Object.entries(clean.properties as Record<string, Record<string, unknown>>).map(
-        ([k, v]) => [k, toGeminiSchema(v)],
-      ),
-    );
+/**
+ * Gemini's OpenAPI-subset schema rejects additionalProperties — strip it at
+ * every depth (object properties, array items, anyOf branches), or one
+ * nested tool schema fails every request.
+ */
+export function toGeminiSchema(schema: Record<string, unknown>): Record<string, unknown> {
+  const clean: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === "additionalProperties") continue;
+    if (key === "properties" && value && typeof value === "object") {
+      clean.properties = Object.fromEntries(
+        Object.entries(value as Record<string, Record<string, unknown>>).map(([k, v]) => [k, toGeminiSchema(v)]),
+      );
+    } else if (key === "items" && value && typeof value === "object" && !Array.isArray(value)) {
+      clean.items = toGeminiSchema(value as Record<string, unknown>);
+    } else if (key === "anyOf" && Array.isArray(value)) {
+      clean.anyOf = value.map((v) => (v && typeof v === "object" ? toGeminiSchema(v as Record<string, unknown>) : v));
+    } else {
+      clean[key] = value;
+    }
   }
   return clean;
 }
