@@ -1,14 +1,32 @@
 import { randomUUID } from "crypto";
 import { israelToday } from "@/lib/catalog";
-import { cleanText, hasHiddenChars, ITEM_SLUG, validateItem } from "@/lib/catalog-validate";
+import { cleanText, hasHiddenChars, ITEM_SLUG, toCategorySlug, validateItem } from "@/lib/catalog-validate";
 import { isUploadedPhoto } from "@/lib/uploads";
 import { upgradeLegacyLeadItem } from "@/lib/lead-items";
 import type { CatalogItem, LeadItem } from "@/lib/types";
-import { createItemRepo } from "./items";
+import { createItemRepo, type ItemRepo } from "./items";
 import type { Db } from "./sqlite";
-import { createSyncStore, ensureCategoryForName } from "./sqlite-store";
+import { createSyncStore } from "./sqlite-store";
 import type { DbShape, Lead, Reminder } from "./store";
 import { itemFromTree, legacyPromo } from "./tree-adapter";
+
+/** Category slug for a legacy display name, created (kind tree) on first use. */
+export function ensureCategoryForName(items: ItemRepo, name: string): string {
+  const clean = cleanText(name) || "ללא קטגוריה";
+  const categories = items.listCategories();
+  const found = categories.find((c) => c.nameHe === clean);
+  if (found) return found.slug;
+  const base = toCategorySlug(clean);
+  let slug = base;
+  // the "-n" suffix must keep the slug within the 50-character limit
+  for (let n = 2; items.getCategory(slug); n++) {
+    const suffix = `-${n}`;
+    slug = `${base.slice(0, 50 - suffix.length).replace(/-$/, "")}${suffix}`;
+  }
+  const sort = Math.max(0, ...categories.map((c) => c.sort)) + 1;
+  items.upsertCategory({ slug, nameHe: clean, kind: "tree", introHe: "", sort });
+  return slug;
+}
 
 export type ImportCounts = Record<
   "categories" | "items" | "leads" | "reminders" | "guides" | "projects" | "testimonials" | "clients",

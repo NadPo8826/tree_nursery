@@ -1,9 +1,7 @@
-import { israelToday } from "@/lib/catalog";
-import { cleanText, toCategorySlug } from "@/lib/catalog-validate";
 import { MAX_PATHS_PER_DAY, MAX_VISITORS_PER_DAY, type PageviewBatch } from "@/lib/track-paths";
-import type { Guide, Project, Tree } from "@/lib/types";
+import type { Guide, Project } from "@/lib/types";
 import { normalizeMedia, normalizeSettings, normalizeTelegramState } from "./defaults";
-import { createItemRepo, type ItemRepo } from "./items";
+import { createItemRepo } from "./items";
 import type { Db } from "./sqlite";
 import type {
   Analytics,
@@ -18,30 +16,11 @@ import type {
   TelegramLogEntry,
   TelegramState,
 } from "./store";
-import { itemFromTree, treeFromItem } from "./tree-adapter";
 
 /** Repo with synchronous methods — usable inside db.transaction(). */
 export type SyncStore = {
   [K in keyof Repo]: (...args: Parameters<Repo[K]>) => Awaited<ReturnType<Repo[K]>>;
 };
-
-/** Category slug for a legacy display name, created (kind tree) on first use. */
-export function ensureCategoryForName(items: ItemRepo, name: string): string {
-  const clean = cleanText(name) || "ללא קטגוריה";
-  const categories = items.listCategories();
-  const found = categories.find((c) => c.nameHe === clean);
-  if (found) return found.slug;
-  const base = toCategorySlug(clean);
-  let slug = base;
-  // the "-n" suffix must keep the slug within the 50-character limit
-  for (let n = 2; items.getCategory(slug); n++) {
-    const suffix = `-${n}`;
-    slug = `${base.slice(0, 50 - suffix.length).replace(/-$/, "")}${suffix}`;
-  }
-  const sort = Math.max(0, ...categories.map((c) => c.sort)) + 1;
-  items.upsertCategory({ slug, nameHe: clean, kind: "tree", introHe: "", sort });
-  return slug;
-}
 
 const parse = <T>(rows: { json: string }[]): T[] => rows.map((r) => JSON.parse(r.json) as T);
 
@@ -168,28 +147,7 @@ export function createSyncStore(db: Db): SyncStore {
     pruneVisitors.run();
   });
 
-  const saveTree = db.transaction((tree: Tree) => {
-    const existing = items.getItem(tree.slug);
-    const categorySlug = ensureCategoryForName(items, tree.categoryHe);
-    const next = itemFromTree(tree, existing, categorySlug, items.listItems().length);
-    if (existing) items.updateItem({ ...next, rev: existing.rev });
-    else items.insertItem(next);
-  });
-  const categoryNames = () => new Map(items.listCategories().map((c) => [c.slug, c.nameHe]));
-
   return {
-    getTrees() {
-      const names = categoryNames();
-      const today = israelToday();
-      return items.listItems().map((i) => treeFromItem(i, names.get(i.categorySlug) ?? "", today));
-    },
-    getTree(slug) {
-      const item = items.getItem(slug);
-      return item ? treeFromItem(item, items.getCategory(item.categorySlug)?.nameHe ?? "", israelToday()) : undefined;
-    },
-    upsertTree: (tree) => saveTree(tree),
-    deleteTree: (slug) => items.deleteItem(slug),
-
     getItems: () => items.listItems(),
     getItem: (slug) => items.getItem(slug),
     getCategories: () => items.listCategories(),

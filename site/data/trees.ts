@@ -1,11 +1,11 @@
-﻿import type { Tree } from "@/lib/types";
+import type { LegacyTree } from "@/lib/db/legacy-tree";
 
 /**
  * Seed catalog — the six trees from the approved mockup, with placeholder
  * stories. Replaced by the owner's real list via the /admin CSV import
  * (phase 3); until then this file feeds the catalog, homepage and AI tools.
  */
-export const trees: Tree[] = [
+export const trees: LegacyTree[] = [
   {
     slug: "ancient-olive-214",
     code: "214",
@@ -122,6 +122,6 @@ export const trees: Tree[] = [
   },
 ];
 
-export function getTree(slug: string): Tree | undefined {
+export function getTree(slug: string): LegacyTree | undefined {
   return trees.find((t) => t.slug === slug);
 }

@@ -2,37 +2,18 @@ import { describe, expect, it } from "vitest";
 import { createSqliteRepo, createSyncStore } from "@/lib/db/sqlite-store";
 import { tempDataDirs } from "@/lib/testing/temp-db";
 import type { Lead, Reminder } from "@/lib/db/store";
-import type { Tree } from "@/lib/types";
 import { CategoryInUseError, ItemConflictError } from "@/lib/db/items";
 import { makeItem } from "@/lib/testing/fixtures";
 
 const t = tempDataDirs();
 const store = () => createSyncStore(t.db());
 
-const tree: Tree = {
-  slug: "carob", code: "052", nameHe: "חרוב מצוי", speciesLatin: "Ceratonia siliqua", categoryHe: "צל ונוי",
-  storyHe: "צל רחב", aiNotesHe: "", heightM: 4.8, trunkDiameterCm: 45, ageYears: 30, price: 7800,
-  priceMode: "from", availability: "available", saleType: "unique", featured: true, photos: [],
-};
 const lead = (id: string, createdAt: string): Lead => ({
   id, createdAt, name: "דנה", phone: "0501234567", message: "", interest: "", items: [],
   channel: "form", sourcePage: "/", isPro: false, status: "new",
 });
 const reminder = (id: string, dueAt: string): Reminder => ({
   id, createdAt: dueAt, dueAt, noteHe: id, done: false,
-});
-
-describe("trees through the adapter", () => {
-  it("creates the category on first use and reads the tree back", () => {
-    const s = store();
-    s.upsertTree(tree);
-    expect(s.getTree("carob")).toMatchObject({ nameHe: "חרוב מצוי", categoryHe: "צל ונוי", featured: true });
-    s.upsertTree({ ...tree, nameHe: "חרוב ענק" });
-    expect(s.getTrees()).toHaveLength(1);
-    expect(s.getTrees()[0].nameHe).toBe("חרוב ענק");
-    s.deleteTree("carob");
-    expect(s.getTrees()).toEqual([]);
-  });
 });
 
 describe("leads", () => {
@@ -135,7 +116,10 @@ describe("createSqliteRepo", () => {
 describe("catalog reads", () => {
   it("lists items and categories in display order", () => {
     const s = store();
-    s.upsertTree(tree);
+    s.upsertCategory({ slug: "צל-ונוי", nameHe: "צל ונוי", kind: "tree", introHe: "", sort: 0 });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { rev: _r, ...carob } = makeItem({ slug: "carob", nameHe: "חרוב מצוי" });
+    s.insertItem(carob);
     expect(s.getItems().map((i) => i.slug)).toEqual(["carob"]);
     expect(s.getItem("carob")?.categorySlug).toBe("צל-ונוי");
     expect(s.getItem("nope")).toBeUndefined();

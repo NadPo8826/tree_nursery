@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { itemFromTree, legacyPromo, treeFromItem } from "@/lib/db/tree-adapter";
+import { itemFromTree, legacyPromo } from "@/lib/db/tree-adapter";
 import { makeItem } from "@/lib/testing/fixtures";
-import type { Tree } from "@/lib/types";
+import type { LegacyTree } from "@/lib/db/legacy-tree";
 
-const TODAY = "2026-10-15";
-
-const tree = (over: Partial<Tree> = {}): Tree => ({
+const tree = (over: Partial<LegacyTree> = {}): LegacyTree => ({
   slug: "judas-tree",
   code: "371",
   nameHe: "כליל החורש",
@@ -27,12 +25,10 @@ const tree = (over: Partial<Tree> = {}): Tree => ({
 });
 
 describe("tree adapter", () => {
-  it("round-trips a stock tree with a promo (price shown stays the owner's within ₪10)", () => {
+  it("maps a stock tree with a promo to one option and a promo percent", () => {
     const item = { ...itemFromTree(tree(), undefined, "צל-ונוי", 3), rev: 1 };
     expect(item.promo).toEqual({ percent: 18 });
     expect(item.options).toEqual([{ id: "main", labelHe: "", specHe: "", price: 3900, sort: 0 }]);
-    const back = treeFromItem(item, "צל ונוי", TODAY);
-    expect(back).toMatchObject({ price: 3900, promoPrice: 3200, categoryHe: "צל ונוי", saleType: "stock" });
   });
 
   it("maps veterans: unique + sold → hidden, featured → starred, specs kept", () => {
@@ -49,19 +45,12 @@ describe("tree adapter", () => {
     });
     const item = itemFromTree(veteran, undefined, "עצי-זית", 0);
     expect(item).toMatchObject({ unique: true, starred: true, availability: "hidden", tagCode: "214", heightM: 4.2 });
-    expect(treeFromItem({ ...item, rev: 1 }, "עצי זית", TODAY)).toMatchObject({
-      availability: "sold",
-      saleType: "unique",
-      featured: true,
-      code: "214",
-    });
   });
 
-  it("maps stock sold → sold, hidden price → null and back to priceMode hidden", () => {
+  it("maps stock sold → sold and a hidden price → null", () => {
     const item = itemFromTree(tree({ availability: "sold", priceMode: "hidden", promoPrice: undefined }), undefined, "צל-ונוי", 0);
     expect(item.availability).toBe("sold");
     expect(item.options[0].price).toBeNull();
-    expect(treeFromItem({ ...item, rev: 1 }, "", TODAY)).toMatchObject({ priceMode: "hidden", price: 0 });
   });
 
   it("an edit keeps other size options and a running promo's end date", () => {
@@ -85,10 +74,6 @@ describe("tree adapter", () => {
     expect(itemFromTree(tree({ promoPrice: 100 }), undefined, "צל-ונוי", 0).promo).toBeUndefined();
   });
 
-  it("does not show an expired promo", () => {
-    const item = makeItem({ promo: { percent: 10, endsOn: "2026-10-01" } });
-    expect(treeFromItem(item, "", TODAY).promoPrice).toBeUndefined();
-  });
 });
 
 describe("legacyPromo (shared by the bot, the old admin and the migration)", () => {

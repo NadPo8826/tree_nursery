@@ -13,8 +13,6 @@ let impl: Repo | undefined;
 const real = (): Repo => (impl ??= createSqliteRepo(getDb()));
 
 const cachedReads = {
-  getTrees: cache(() => real().getTrees()),
-  getTree: cache((slug: string) => real().getTree(slug)),
   getItems: cache(() => real().getItems()),
   getItem: cache((slug: string) => real().getItem(slug)),
   getCategories: cache(() => real().getCategories()),

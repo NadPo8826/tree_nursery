@@ -1,6 +1,7 @@
-﻿import type { PageviewBatch } from "@/lib/track-paths";
+import type { PageviewBatch } from "@/lib/track-paths";
 import type { LegacyLeadItem } from "@/lib/lead-items";
-import type { Availability, CatalogItem, Category, Guide, LeadItem, Project, Promo, Tree } from "@/lib/types";
+import type { Availability, CatalogItem, Category, Guide, LeadItem, Project, Promo } from "@/lib/types";
+import type { LegacyTree } from "./legacy-tree";
 
 /** Lead captured from any channel (form / RFQ / AI chat). */
 export type LeadStatus = "new" | "contacted" | "visited" | "planted";
@@ -10,7 +11,6 @@ export type LeadChannel =
   | "ai_chat"
   | "whatsapp_click"
   | "manual"; // created by the owner via the Telegram secretary (phone contact etc.)
-
 
 /** A quote the secretary sent for this lead — shown on the admin lead card. */
 export interface SentQuote {
@@ -195,7 +195,7 @@ export const defaultMedia: SiteMedia = {
 };
 
 export interface DbShape {
-  trees: Tree[];
+  trees: LegacyTree[];
   /** db.json leads still carry the pre-v2 item shape. */
   leads: (Omit<Lead, "items"> & { items: LegacyLeadItem[] })[];
   settings: Settings;
@@ -217,10 +217,6 @@ export interface DbShape {
  * (lib/db/sqlite-store.ts).
  */
 export interface Repo {
-  getTrees(): Promise<Tree[]>;
-  getTree(slug: string): Promise<Tree | undefined>;
-  upsertTree(tree: Tree): Promise<void>;
-  deleteTree(slug: string): Promise<void>;
 
   /** Catalog v2. Writes validate first (lib/catalog-validate) and publish after (lib/catalog-publish). */
   getItems(): Promise<CatalogItem[]>;

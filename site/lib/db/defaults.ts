@@ -3,7 +3,7 @@ import { trees as seedTrees } from "@/data/trees";
 import { quotes as seedQuotes } from "@/data/quotes";
 import { guides as seedGuides } from "@/data/guides";
 import { projects as seedProjects } from "@/data/projects";
-import type { Tree } from "@/lib/types";
+import type { LegacyTree } from "./legacy-tree";
 import { defaultMedia, emptyAiPrompts } from "./store";
 import type { DbShape, Quote, Settings, SiteMedia, TelegramState } from "./store";
 
@@ -109,7 +109,7 @@ export function normalizeDbShape(raw: unknown): DbShape {
     return v as Partial<T>;
   };
   return {
-    trees: list<Tree>("trees"),
+    trees: list<LegacyTree>("trees"),
     leads: list<DbShape["leads"][number]>("leads"),
     settings: normalizeSettings(record<Settings>("settings")),
     guides: list("guides"),

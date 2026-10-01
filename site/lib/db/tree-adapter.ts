@@ -1,40 +1,9 @@
-import { effectivePrice, isPromoActive } from "@/lib/catalog";
-import type { Availability, CatalogItem, Promo, Tree } from "@/lib/types";
+import { effectivePrice } from "@/lib/catalog";
+import type { Availability, CatalogItem, Promo } from "@/lib/types";
+import type { LegacyTree } from "./legacy-tree";
 
-/**
- * Phase-1 bridge: the current UI, admin and bot still speak `Tree`; the
- * store speaks `CatalogItem`. Removed in phase 6 with the Tree type.
- */
+/** Legacy tree → catalog item, for the one-time db.json migration (lib/db/import.ts). */
 
-/** Legacy Tree view of an item. The first size option carries the price. */
-export function treeFromItem(item: CatalogItem, categoryName: string, today: string): Tree {
-  const main = item.options[0];
-  const price = main?.price ?? 0;
-  const promo =
-    main && main.price !== null && isPromoActive(item, today) ? effectivePrice(main, item, today) : null;
-  return {
-    slug: item.slug,
-    code: item.tagCode,
-    nameHe: item.nameHe,
-    speciesLatin: item.speciesLatin,
-    categoryHe: categoryName,
-    storyHe: item.descriptionHe,
-    aiNotesHe: item.aiNotesHe,
-    heightM: item.heightM ?? 0,
-    trunkDiameterCm: item.trunkDiameterCm ?? 0,
-    ageYears: item.ageYears ?? 0,
-    rootBallWeightKg: item.rootBallWeightKg,
-    requirementsHe: item.requirementsHe,
-    price,
-    promoPrice: promo !== null && promo < price ? promo : undefined,
-    priceMode: main?.price === null ? "hidden" : "from",
-    // legacy "sold" means "אזל" for stock and "hidden" for a one-of-a-kind tree
-    availability: item.availability === "available" ? "available" : "sold",
-    saleType: item.unique ? "unique" : "stock",
-    featured: item.starred,
-    photos: item.photos,
-  };
-}
 
 export type LegacyPromo =
   | { kind: "none" }
@@ -58,9 +27,9 @@ export function legacyPromo(price: number | null, promoPrice: number | undefined
   return { kind: "ok", percent, effective };
 }
 
-/** Applies a legacy Tree (old admin form / bot) onto the item it came from. */
+/** Applies a legacy LegacyTree (old admin form / bot) onto the item it came from. */
 export function itemFromTree(
-  tree: Tree,
+  tree: LegacyTree,
   existing: CatalogItem | undefined,
   categorySlug: string,
   sort: number,
