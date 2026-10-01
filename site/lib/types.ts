@@ -40,7 +40,7 @@ export interface Tree {
   /**
    * Owner's notes for the AI assistant only (irrigation, shade, growth
    * rate, pruning…). Never rendered on the site — served to the AI through
-   * the search_trees tool so it can answer care questions accurately.
+   * the search_catalog tool so it can answer care questions accurately.
    */
   aiNotesHe: string;
   /** Detailed specs — meaningful mainly for one-of-a-kind trees; 0/empty = not shown. */

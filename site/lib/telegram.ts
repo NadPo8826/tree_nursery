@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { saveImage } from "@/lib/uploads";
 import { repo } from "@/lib/db";
 
@@ -117,6 +118,43 @@ export async function tgSend(
       return;
     }
   }
+}
+
+/**
+ * A local photo with a caption and buttons (owner approvals of photo
+ * changes show the photo itself). Telegram captions stop at 1024 chars —
+ * a longer text goes as its own message, carrying the buttons.
+ */
+export async function tgSendPhoto(
+  chatId: string | number,
+  filePath: string,
+  caption: string,
+  keyboard?: InlineKeyboard,
+): Promise<boolean> {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token) return false;
+  let file: Buffer;
+  try {
+    file = await readFile(filePath);
+  } catch {
+    return false;
+  }
+  const text = forceRtl(caption);
+  const fits = text.length <= 1024;
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set("photo", new Blob([new Uint8Array(file)]), "photo.jpg");
+  if (fits) {
+    form.set("caption", text);
+    if (keyboard) form.set("reply_markup", JSON.stringify({ inline_keyboard: keyboard }));
+  }
+  const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: "POST", body: form });
+  if (!res.ok) {
+    console.error("telegram photo send failed:", res.status, await res.text());
+    return false;
+  }
+  if (!fits) await tgSend(chatId, caption, keyboard);
+  return true;
 }
 
 /** Push the same message to every configured admin (lead alerts, reminders). */

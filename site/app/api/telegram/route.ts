@@ -8,9 +8,11 @@ import {
   logTelegram,
   tgAnswerCallback,
   tgSend,
+  tgSendPhoto,
   tgTyping,
   type InlineKeyboard,
 } from "@/lib/telegram";
+import { uploadedPhotoFile } from "@/lib/uploads";
 import { executeApproved, runSecretary, type SecretaryContext } from "@/lib/secretary";
 import { takePending, type PendingAction } from "@/lib/approvals";
 
@@ -130,15 +132,21 @@ async function converse(chatId: string | number, text: string): Promise<void> {
   }
 }
 
-function sendApprovalRequest(chatId: string | number, action: PendingAction): Promise<void> {
+async function sendApprovalRequest(chatId: string | number, action: PendingAction): Promise<void> {
   const text = `🟡 לאישורך:\n${action.summaryHe}`;
   logTelegram("out", text, chatId);
-  return tgSend(chatId, text, [
+  const keyboard = [
     [
       { text: "✅ אשר", callback_data: `ap:${action.id}` },
       { text: "✖ ביטול", callback_data: `rj:${action.id}` },
     ],
-  ]);
+  ];
+  // photo changes are approved looking at the photo itself (spec §8.4)
+  if (action.tool === "set_item_photo") {
+    const file = uploadedPhotoFile(String(action.input.photoUrl ?? ""));
+    if (file && (await tgSendPhoto(chatId, file, text, keyboard))) return;
+  }
+  await tgSend(chatId, text, keyboard);
 }
 
 /** Records an approval outcome in the conversation so the model knows. */

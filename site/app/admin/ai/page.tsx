@@ -194,7 +194,7 @@ export default async function AdminAiPage() {
               />
             </label>
             <label className="block text-xs text-ink-muted">
-              תיאור הכלי: חיפוש בקטלוג (search_trees)
+              תיאור הכלי: חיפוש בקטלוג (search_catalog)
               <textarea
                 name="promptToolSearchTrees"
                 defaultValue={effectivePrompt(s.aiPrompts.toolSearchTrees, DEFAULT_TOOL_SEARCH_TREES)}

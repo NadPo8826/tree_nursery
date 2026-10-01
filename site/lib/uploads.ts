@@ -72,3 +72,15 @@ export async function saveImage(
 export function isUploadedPhoto(url: string): boolean {
   return /^\/(uploads|media)\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?$/.test(url);
 }
+
+/**
+ * The file on disk behind a stored photo URL (for sending it to Telegram):
+ * /media/<generated name> in DATA_DIR, or a legacy /uploads/<name> in
+ * public/. Anything else — including traversal attempts — is null.
+ */
+export function uploadedPhotoFile(url: string): string | null {
+  if (!isUploadedPhoto(url)) return null;
+  const [, dir, name] = url.split("/");
+  if (dir === "media") return mediaFilePath(name);
+  return path.join(process.cwd(), "public", "uploads", name);
+}

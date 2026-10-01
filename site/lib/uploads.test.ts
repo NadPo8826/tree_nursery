@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isUploadedPhoto, mediaFilePath, safeUploadPrefix, sniffImage } from "@/lib/uploads";
+import path from "node:path";
+import { isUploadedPhoto, mediaFilePath, safeUploadPrefix, sniffImage, uploadedPhotoFile, uploadsDir } from "@/lib/uploads";
 
 const bytes = (...b: number[]) => Uint8Array.from([...b, ...Array(16).fill(0)]);
 
@@ -42,5 +43,15 @@ describe("isUploadedPhoto", () => {
     expect(isUploadedPhoto("/media/tg-1-ab12cd.jpg")).toBe(true);
     expect(isUploadedPhoto("https://evil.example/x.jpg")).toBe(false);
     expect(isUploadedPhoto("/media/../db.json")).toBe(false);
+  });
+});
+
+describe("uploadedPhotoFile", () => {
+  it("maps a stored photo URL to its file, and nothing else", () => {
+    expect(uploadedPhotoFile("/media/oak-1-ab12cd.jpg")).toBe(path.join(uploadsDir(), "oak-1-ab12cd.jpg"));
+    expect(uploadedPhotoFile("/uploads/oak.jpg")).toBe(path.join(process.cwd(), "public", "uploads", "oak.jpg"));
+    for (const bad of ["/media/../.env", "/uploads/../../x", "https://evil/x.jpg", "/media/", ""]) {
+      expect(uploadedPhotoFile(bad), bad).toBeNull();
+    }
   });
 });

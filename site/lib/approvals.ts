@@ -14,9 +14,11 @@ import { randomBytes } from "crypto";
  */
 
 export const GATED_TOOLS = [
-  "update_tree",
-  "create_tree",
-  "set_tree_photo",
+  "update_item",
+  "set_promo",
+  "set_star",
+  "create_item",
+  "set_item_photo",
   "send_quote_email",
 ] as const;
 export type GatedTool = (typeof GATED_TOOLS)[number];
