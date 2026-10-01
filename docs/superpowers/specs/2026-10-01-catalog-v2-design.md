@@ -1,6 +1,6 @@
 # Catalog v2 — design spec
 
-**Status:** approved in conversation 2026-10-01 (mockups + technical design); this document is the written spec for review.
+**Status:** approved in conversation 2026-10-01 (mockups + technical design); security review folded in; written spec for owner review.
 **Mockups:** https://claude.ai/artifact/Urbk7ppG5tvETiPZPSJ9Fv (canvas "Catalog v2 mockups")
 - public: direction ב + A's quick filters, filtered state, product page, request list, homepage deals; phone + desktop
 - admin: list, editor, categories, Telegram flow, desktop two-pane
@@ -80,9 +80,12 @@ export interface LeadItem {
 }
 ```
 
+Every item also carries `rev: number` (incremented on each write) for optimistic concurrency (§8.3).
+
 ### Rules (pure functions in `lib/catalog.ts`, unit-tested)
-- `isPromoActive(item, now)`: percent 1–70 and (no `endsOn` or `now` ≤ end of `endsOn` in Asia/Jerusalem).
-- `effectivePrice(option, item, now)`: `price` or, with an active promo, `round10(price × (1 − p/100))`; null stays null.
+- "Today" = the Israel date as an `Intl` `en-CA` string (`YYYY-MM-DD`), compared as strings.
+- `isPromoActive(item, today)`: percent 1–70 and (no `endsOn` or `today ≤ endsOn`).
+- `effectivePrice(option, item, today)`: `price`, or with an active promo `min(price, max(1, roundPromo(price × (100 − p) / 100)))` in integer math, where `roundPromo` rounds to ₪10 for prices ≥ ₪100 and to ₪1 below; null stays null. Price 0 is invalid (null means "no price yet").
 - `priceFrom(item, now)`: min effective price over options with a price; "החל מ־" when options differ.
 - `isBuyable(item)`: availability `available`.
 - `hotDeals(items, now, limit = 8)`: buyable ∧ (active promo ∨ starred); order: starred unique → starred → promo by percent desc.
@@ -95,14 +98,16 @@ export interface LeadItem {
 - File: `${DATA_DIR}/nursery.db` (`DATA_DIR` default `.data`), WAL mode, `foreign_keys=ON`, schema versioned with `PRAGMA user_version`.
 - Tables: `categories`, `items`, `item_options` (FK cascade), `leads` (+ `lead_items` JSON column), `reminders`, `settings` (single JSON row), `guides`, `projects`, `testimonials` (current "quotes"), `clients`, `media` (single JSON row), `telegram_state`, `telegram_log` (capped 300), `telegram_convos`, `ai_feedback`, `analytics_paths(day, path, count)`, `analytics_visitors(day, hash)`.
 - Repo: keeps the `Repo` interface shape (async) but becomes granular: `getItems/getItem/upsertItem(validated)/setItemStar/setItemAvailability/setItemPromo/setOptionPrice/deleteItem`, `getCategories/upsertCategory/reorderCategories`, inserts are inserts (no upsert-by-slug overwrite on create). Multi-row changes run in a transaction.
-- **Migration** (`lib/db/migrate-json.ts`): on first start, if `nursery.db` is absent and `db.json` exists, import in one transaction, then rename `db.json` → `db.json.migrated-<date>` (kept). Mapping:
+- **Opening the DB:** `busy_timeout` 5000, WAL, `secure_delete=ON`, `PRAGMA quick_check` at startup (fail loudly). Production opens with `fileMustExist` and never auto-seeds; development seeds from `data/*` only when the file is missing. `next build` never writes the DB (pages read with `readonly` if present, else render empty/static fallbacks).
+- **Migration is an explicit step** (`npm run db:migrate`, `lib/db/migrate-json.ts`), never triggered by a request or the build. It holds an exclusive lock file, parses and validates `db.json` first (abort on any error, leaving `db.json` untouched), writes `nursery.db.tmp` in one transaction, verifies per-table source/target counts, then atomically renames to `nursery.db` and copies `db.json` → `backups/db.json.migrated-<date>` (rotated like other backups). Invalid rows are repaired and reported; leads are never dropped. Re-running when `nursery.db` exists is a no-op. Mapping:
   - Tree → CatalogItem kind `tree`; `categoryHe` → category (created, kind tree, order = first appearance); `storyHe` → `descriptionHe`; `saleType: unique` → `unique: true`; `code` → `tagCode`.
-  - `price` → one option (label "", price); `promoPrice < price` → `promo.percent = round((1 − promo/price) × 100)` (no end date).
+  - `price` → one option (label "", price); `priceMode: hidden` → option `price: null`; `promoPrice < price` → `promo.percent = round((1 − promo/price) × 100)` (no end date), dropped and reported if outside 1–70.
   - `featured` → `starred`. Availability: unique+sold → `hidden`; stock+sold → `sold`; reserved/preorder → `available`.
   - Built-in category "דיירים ותיקים" (`system: veterans`, sort 0) with the current veterans intro.
-  - Lead items `{treeSlug, treeName, qtyRange}` → `{itemSlug, itemName, legacyQty}`.
+  - Lead items `{treeSlug, treeName, qtyRange}` → `{itemSlug, itemName, legacyQty, legacy: true}`; legacy names came from the client, so they stay under `customer_written` when shown to the secretary.
   - Analytics day maps → rows. Everything else 1:1.
-- Backups: nightly `VACUUM INTO .data/backups/nursery-YYYY-MM-DD.db`, keep 14 (replaces the db.json copy). Off-site copy is track D.
+- Backups: nightly `VACUUM INTO .data/backups/nursery-YYYY-MM-DD.db` + `quick_check` of the copy, keep 14 (replaces the db.json copy; old `db-*.json` backups join the rotation). Restore = stop the app, copy a backup over `nursery.db`, start — documented in the README. Off-site copy is track D.
+- Concurrency: whole-collection setters (reminders, clients, testimonials, convos) become row operations; read-modify-write runs inside `db.transaction()` with no `await` inside; `items.category_slug` is an FK `ON UPDATE CASCADE ON DELETE RESTRICT`; changing a non-empty category's kind is refused.
 - Removed: `lib/db/file-store.ts` (after migration code no longer needs it), `lib/db/supabase-store.ts`, `schema.sql`, `@supabase/supabase-js`.
 
 ## 4. URLs & SEO
@@ -117,12 +122,16 @@ export interface LeadItem {
 | `/product/<slug>` | product page |
 | `/sales` | 301 → `/catalog?f=sale`; old-site promo URL redirects straight there |
 
-JSON-LD: `Product` + `AggregateOffer` (lowPrice/highPrice over priced options, `priceValidUntil` = promo end), `BreadcrumbList`; existing `<`-escaping kept. Sitemap: categories + all non-hidden items. Category slug changes in admin are rare; the old slug is not kept (owner warned in the UI).
+JSON-LD: `Product` + `AggregateOffer` (lowPrice/highPrice over priced options, `priceValidUntil` = promo end), `BreadcrumbList`; existing `<`-escaping kept; offers omitted when `showPrices` is off or no option has a price. Sitemap: categories + all non-hidden items. Category slug changes in admin are rare; the old slug is not kept (owner warned in the UI).
+
+- **Slugs:** item `^[a-z0-9]+(?:-[a-z0-9]+)*$` ≤ 60; category `^[א-תa-z0-9]+(?:-[א-תa-z0-9]+)*$` ≤ 50, NFC — the existing old-site 301 targets must remain valid. Route params are decoded in try/catch → 404 on failure. A `/tree` vs `/product` kind mismatch 308-redirects to the canonical path built from the DB slug.
+- **Search/filter pages** (`?q`, `?f`) are `noindex` with a canonical link to the bare path; `q` never appears in `<title>`/meta. All redirects target fixed internal paths (no open redirect).
 
 ## 5. Public UI (shared components in `site/components/catalog/`)
 
 - `ItemCard` (variants: shelf, grid, deal), `Shelf` (horizontal snap carousel; ~2.4 cards visible on 375px; end tile "כל <קטגוריה>"; ‹ › buttons ≥ md; keyboard scrollable), `FilterChips` (links), `DealsBand` (dark band), `VeteranStoryCard`, `OptionPicker` (radio cards), `QuantityInput` (existing), `AddToListBar` (sticky on phone), `RequestList` (bottom sheet ≤ md, side drawer ≥ md) + header count button.
-- Request-list state: client context + localStorage key `rfq-v3` `{slug, optionId, qty}[]`; migrates `rfq-v2` (`{slug, qty}` → first option). Submitting posts ids only (see §8).
+- Request-list state: client context + localStorage key `rfq-v3` `{slug, optionId, qty}[]`, parsed defensively (schema check, ≤ 40 entries, never stores contact details); migrates `rfq-v2` (`{slug, qty}` → first option). Submitting posts ids only (see §8).
+- **One public shape:** `toPublicItem(item, settings, today)` is the only item shape passed to client components, JSON-LD, the sitemap and the chat assistant. It excludes `hidden` items and internal fields (`aiNotesHe` goes only to the assistant's care-notes field), and omits prices when `showPrices` is off. Server components never pass a full `CatalogItem` (or an unfiltered list) to a client component.
 - Homepage: "מבצעים חמים" section (story card for a starred veteran + promo cards with saving and end date) replaces the veterans/featured section and the gold sales shelf; hidden when `hotDeals` is empty. Nav "מבצעים" link follows `hotDeals.length > 0`.
 - Photos via `next/image` with responsive `sizes` (local paths `/uploads/**`, `/media/**` allowed via `images.localPatterns`).
 - Every new surface: 44px targets, AA contrast (filled buttons use clay-deep `#A85A32`; small muted text ≥ 4.5:1), interaction results visible within the 375px viewport (e.g. add-to-list shows the count bump + toast near the button).
@@ -138,37 +147,46 @@ JSON-LD: `Product` + `AggregateOffer` (lowPrice/highPrice over priced options, `
 
 ## 7. Telegram secretary & chat assistant
 
-- Shared tool loop `lib/ai/tool-loop.ts` (Anthropic + Gemini) used by both `assistant.ts` and `secretary.ts`.
+- Shared tool loop `lib/ai/tool-loop.ts` (Anthropic + Gemini) used by both `assistant.ts` and `secretary.ts`. Each caller passes its own tool list and executor; a call naming any tool outside that list is rejected.
+- `search_catalog` returns ≤ 8 items with text truncated, whole result ≤ 6 KB (the daily cap counts messages, not tokens).
 - Secretary tools (all writes gated through `lib/approvals.ts`, plan/apply):
   - read: `search_catalog(query?, kind?)`, `list_deals()` ("מה במבצע עכשיו?")
   - gated: `update_item(item, option?, price?, availability?)`, `set_promo(item, percent | 0, ends_on?)`, `set_star(item, on)`, `create_item(kind, name, category, options[], …)`, `set_item_photo(item, photo, replace?)`
-  - previews state resulting public prices per option (e.g. "קטן: ₪3,320 במקום ₪3,900").
+  - previews state resulting public prices per option (e.g. "קטן: ₪3,320 במקום ₪3,900") and every field that will be written, in full (§8.4).
+  - Telegram-created slugs are generated by the server; `create_item` requires an existing category.
 - Chat assistant: `search_catalog` returns non-hidden items with kind, category, options (label, spec, effective price), promo (percent, end), availability text, care notes; guardrails unchanged (never invent stock/prices; quotes via contact).
 - Item references from the model resolve by slug or unique name match; ambiguous → the tool returns candidates, never guesses.
 
 ## 8. Security
 
-1. **Server-trusted lead items.** `/api/leads` accepts `items: {slug, optionId?, qty}[]` only (≤ 40). The server resolves name/option/effective price from the DB, drops unknown/hidden items, clamps qty 1–999. Client-supplied names/prices are ignored — they would otherwise reach owner notifications and the secretary's prompt.
-2. **SQL.** Prepared statements with bound parameters only; no string-built SQL; sort/filter columns from fixed allowlists. `better-sqlite3` pinned; CI `npm audit` gate.
-3. **One validation module** (`lib/catalog-validate.ts`) used by admin actions, Telegram tools and the migration: name 2–80, description ≤ 1500, AI notes ≤ 1500, intro ≤ 600, price integer 0–5,000,000, percent integer 1–70, `endsOn` valid date today…+365d, slugs by regex, ≤ 12 options, ≤ 12 photos (each `isUploadedPhoto`), spec lines ≤ 12 × 80 chars.
-4. **Public inputs.** `?f=` allowlist, `?q=` plain text ≤ 60 (no regex built from input), category resolved by slug lookup; responses and assistant tools never include `hidden` items, internal fields, or anything beyond the public card data + care notes.
-5. **Rendering.** All owner/visitor text rendered as React text (no `dangerouslySetInnerHTML`, no markdown in catalog fields); JSON-LD keeps the existing escaping.
-6. **Admin.** Every new server action starts with `requireAdmin()`; uploads only via `saveImage` (signature-checked, 5 MB); destructive actions (delete item/category) require a confirm step and refuse to delete a non-empty category.
-7. **Telegram.** New write tools are gated (single-use, expiring, chat-bound approvals); the percent cap and date checks also apply there; model-chosen item references must resolve unambiguously.
-8. **Data at rest.** `nursery.db`, WAL/SHM files and backups live under `DATA_DIR` (never under `public/`); they contain customer PII → off-site backups encrypted (track D); the migrated `db.json` copy is treated the same.
-9. **Caching.** Pages revalidate on every catalog write (`revalidatePath`) and at most every 60 s, so an expired promo disappears within a minute; promo checks always run server-side with Israel time.
+Reviewed by an independent security pass (2026-10-01); its MUST items are folded in below and in §2–§7.
+
+1. **Server-trusted lead items.** One `resolveLeadItems()` serves every lead path. `/api/leads` accepts `items: {slug, optionId?, qty}[]` only (≤ 40). The server resolves name/option/effective price from the DB, drops unknown/hidden items, merges duplicates, clamps qty to integers 1–999; an unknown `optionId` keeps the item with no option and no price (never "the first option"). Client-supplied names/prices are ignored. For RFQ leads `interest` is built server-side. `sourcePage` must match a same-origin path pattern (`^/[^s]{0,200}$`, no scheme/host). Owner notifications show server-verified items separately from customer-written text.
+2. **SQL.** Prepared statements with bound parameters only; no string-built SQL; sort/filter columns from fixed allowlists; search via JS filtering or `LIKE … ESCAPE`. `better-sqlite3` pinned; CI `npm audit` gate.
+3. **Approve exactly what was previewed.** A gated plan stores the *resolved* target (`slug`, `optionId`), the item's `rev`, and the normalized values; apply re-validates and refuses if `rev` changed ("השתנה בינתיים — בקש שוב"). Admin saves submit `rev` and fail on mismatch instead of silently overwriting. Model-chosen references must resolve unambiguously (else the tool returns candidates).
+4. **Complete previews.** Every gated preview shows every field it will write, in full: description, AI notes, spec lines, each option with its resulting public price, category, availability, star. Photo tools send the photo itself with the ✅ buttons. A preview that would not fit one Telegram message is refused with "use /admin". (The current `create_tree` preview omits AI notes and truncates the story — fixed now, ahead of phase 5.)
+5. **One validation module** (`lib/catalog-validate.ts`) used by admin actions, Telegram tools and the migration: name 2–80, description ≤ 1500, AI notes ≤ 1500, intro ≤ 600, price integer 1–5,000,000 or null, percent integer 1–70, `endsOn` a valid date ≤ today+365 (a past date is cleared on save), slug rules (§4), ≤ 12 options, ≤ 12 photos (each `isUploadedPhoto`), spec lines ≤ 12 × 80 chars.
+6. **Text hygiene.** All catalog and lead text is NFC-normalized and stripped of control characters and bidi overrides/isolates (U+202A–U+202E, U+2066–U+2069); LRM/RLM are kept. (Overrides can visually reorder prices in a Telegram preview.)
+7. **Public data.** Only `toPublicItem()` crosses to clients, JSON-LD, sitemap and the assistant (§5); `showPrices` respected everywhere. `?f=` allowlist, `?q=` plain text ≤ 60. Test: a hidden item's name is absent from the catalog HTML and the RSC payload.
+8. **Rendering.** Owner/visitor text rendered as React text only (no `dangerouslySetInnerHTML`, no markdown in catalog fields); JSON-LD keeps the existing escaping.
+9. **Admin actions.** `requireAdmin` lives in `lib/admin-guard.ts`; `"use server"` files export only actions (helpers are `server-only` modules, since every export of a `"use server"` file is a public endpoint). Test: every exported action called without a session is rejected. Uploads only via `saveImage`. Destructive actions (delete item/category) need a confirm step; deleting a non-empty category is refused.
+10. **AI tool isolation.** The shared loop rejects tool names outside the caller's list. Test: the visitor assistant cannot invoke any secretary tool.
+11. **Data at rest.** `DATA_DIR` is an absolute path outside the app checkout and outside any Caddy `file_server` root in production (uploads live under it too); process umask 077 so the DB, `-wal`/`-shm` files and backups are 0600. They hold customer PII → off-site backups encrypted (track D).
+12. **Freshness.** Every catalog write (admin, Telegram apply, migration) goes through one `publishCatalogChange()` that revalidates the root layout and the sitemap; pages otherwise revalidate within 60 s, so an expired promo disappears within a minute. Promo checks always run server-side on the Israel date.
+
+Deferred to track D (business/ops decisions): lead retention/anonymization period, removing any Supabase data and keys if a project was ever created, Gemini only with a paid-tier key for the secretary (free-tier content may be used for training).
 
 ## 9. Testing
 
-- Unit (Vitest): promo activity/expiry boundaries (Israel midnight), `round10`, `effectivePrice`/`priceFrom`, `hotDeals` selection/order, validation module, lead item resolution (unknown/hidden/qty clamps), request-list storage migration v2→v3, approvals for each new tool (plan never writes; apply re-reads).
+- Unit (Vitest): promo activity/expiry boundaries (Israel date), promo rounding incl. cheap items (never ₪0, never above the original), `effectivePrice`/`priceFrom`, text hygiene (bidi/control stripping), `hotDeals` selection/order, validation module, lead item resolution (unknown/hidden/qty clamps), request-list storage migration v2→v3, approvals for each new tool (plan never writes; apply re-reads and refuses on `rev` change; previews contain every written field), tool-loop isolation, every exported admin action rejects without a session, `toPublicItem` (hidden item absent from HTML/RSC payload).
 - Repo contract tests against a temp SQLite file (CRUD, transactions, cascade, granular setters).
-- Migration test: fixture `db.json` (incl. promo, unique+sold, legacy lead items) → expected rows; idempotency (second start does nothing).
+- Migration test: fixture `db.json` (incl. promo, `priceMode: hidden`, unique+sold, legacy lead items, an invalid row) → expected rows + report; counts verified; corrupt input aborts with `db.json` untouched; re-run is a no-op.
 - Visual: `shot.mjs` at 375 and 1280 for catalog, category, tree, product, homepage, admin pages; overflow check.
 - Owner QA items appended to `QA-CHECKLIST.md` per phase.
 
 ## 10. Phases (each ends working, tested, committed)
 
-1. **Storage:** SQLite repo + migration + backups; site behaves exactly as before (adapter maps items back to the current UI); Supabase removed.
+1. **Storage:** SQLite repo + explicit migration + backups; site behaves exactly as before (adapter maps items back to the current UI); Supabase removed.
 2. **Public catalog:** components, `/catalog`, category pages, tree/product pages, request list, lead resolution, SEO, redirects.
 3. **Homepage deals** section + nav.
 4. **Admin** catalog (list, editor, categories, promos tab, nav regroup, actions split).

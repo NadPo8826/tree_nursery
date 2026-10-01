@@ -466,7 +466,9 @@ const GATED: Record<GatedTool, GatedImpl> = {
         ...(f.heightM ? [`גובה: ${f.heightM} מ'`] : []),
         ...(f.trunkDiameterCm ? [`קוטר גזע: ${f.trunkDiameterCm} ס"מ`] : []),
         ...(f.ageYears ? [`גיל: ${f.ageYears} שנים`] : []),
-        ...(f.storyHe ? [`סיפור: ${f.storyHe.slice(0, 160)}${f.storyHe.length > 160 ? "…" : ""}`] : []),
+        // every written field, in full — the owner approves exactly what goes live
+        ...(f.storyHe ? [`סיפור: ${f.storyHe}`] : []),
+        ...(f.aiNotesHe ? [`מידע לעוזר החכם (גלוי ללקוחות דרך הצ'אט): ${f.aiNotesHe}`] : []),
         `תמונה: ${f.photos.length ? "כן" : "אין"}`,
       ];
       return { summaryHe: `עץ חדש לקטלוג:\n${lines.map((l) => `• ${l}`).join("\n")}` };
