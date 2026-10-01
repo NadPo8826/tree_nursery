@@ -1,0 +1,34 @@
+# QA checklist — owner hands-on tests
+
+Things that can't be fully verified automatically. Each item says where, what to do, and what you should see. Tick when it passes; write a note when it doesn't.
+
+Run the app with `npm run dev:all` in `site/`. On a phone on the same Wi-Fi, use the "Network:" address it prints.
+
+## Track A — urgent fixes (2026-10-01)
+
+### Telegram bot
+- [ ] **Approval buttons.** Send the bot "תעלה את מחיר הרימון ל־2,500".
+  - Expect: a short reply, then a separate "🟡 לאישורך" message with ✅ אשר / ✖ ביטול.
+  - Tap ✖: "בוטל", and the price is unchanged on the site.
+  - Repeat and tap ✅: "✅ עודכן…", and the new price shows on /catalog within seconds. Then ask the bot to set it back to 2,400.
+- [ ] **Single use.** Tap ✅ on an old approval message a second time. Expect "הבקשה כבר טופלה או שאינה קיימת".
+- [ ] **Photo from the field.** Send a photo with the caption "תמונה חדשה לאלון".
+  - Expect: an approval message. After ✅ the photo shows on the oak's page, and its address starts with /media/.
+- [ ] **Quote by email** (only if Resend is set up). Ask for a quote for a lead that has an email.
+  - Expect: the full email in a "🟡 לאישורך" message. Nothing is sent before ✅.
+
+### Admin
+- [ ] **Login.** Log in again: username `nadav`, password, then the Telegram code. The new session secret signed you out.
+- [ ] **Code resend limit.** On the code screen, tap "send a new code" twice within a minute. Expect the message "קוד נשלח ממש עכשיו…" the second time.
+- [ ] **Big photo upload.** In admin → catalog, upload a phone photo of 2–5 MB to a tree. Expect it to save and show on the tree page.
+
+### Public site (phone, 375px)
+- [ ] **Menu opens** on your phone, using the Network address.
+- [ ] **Tree-page quote.** On a tree page, tap "בקשו הצעת מחיר לעץ הזה".
+  - Expect: the form shows "הבקשה לגבי: <tree name>" with "הצעת מחיר" preselected.
+  - Submit a test, and the lead in admin / Telegram names the tree.
+- [ ] **Quantity field** (/catalog, open a category).
+  - Clear the field and type 5: it shows 5, not 15.
+  - −/+ buttons are easy to hit.
+  - Typing 2000 caps at 999.
+- [ ] **Catalog headers** read "זן אחד" / "עץ אחד" where there is a single item.
