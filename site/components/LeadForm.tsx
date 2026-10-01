@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { LEAD_TOPICS, type LeadTopicKey } from "@/lib/types";
 
 type FormState = "idle" | "sending" | "sent" | "error";
+
+const noSubscribe = () => () => {};
+const clientSearch = () => window.location.search;
+const serverSearch = () => "";
 
 /**
  * The lead form (name, phone, free text — plus an optional topic dropdown
@@ -27,6 +31,7 @@ export function LeadForm({
   items = [],
   withEmail,
   messageLabel,
+  treeNames,
   onSuccess,
 }: {
   /** Fixed interest text — for flows without the topic dropdown (RFQ, pro). */
@@ -42,22 +47,38 @@ export function LeadForm({
   withEmail?: boolean;
   /** Label for the free-text field; override where "מה מעניין אתכם" makes no sense (e.g. RFQ). */
   messageLabel?: string;
+  /** slug → name; lets a tree page link here as ?tree=<slug> and keep the tree on the lead. */
+  treeNames?: Record<string, string>;
   onSuccess?: () => void;
 }) {
   const showEmail = withEmail ?? channel === "rfq";
   const pathname = usePathname();
   const [state, setState] = useState<FormState>("idle");
   const [error, setError] = useState("");
-  const [topic, setTopic] = useState<LeadTopicKey>(defaultTopic);
+  // links like /visit?topic=quote&tree=<slug> preselect the topic and the
+  // tree. Read via useSyncExternalStore (server snapshot "") rather than
+  // useSearchParams, so the page stays statically rendered with no
+  // hydration mismatch.
+  const search = useSyncExternalStore(noSubscribe, clientSearch, serverSearch);
+  const params = new URLSearchParams(search);
+  const urlTopic = params.get("topic");
+  const urlTree = params.get("tree");
+  const [pickedTopic, setTopic] = useState<LeadTopicKey | null>(null);
+  const topic: LeadTopicKey =
+    pickedTopic ??
+    (urlTopic && LEAD_TOPICS.some((t) => t.key === urlTopic)
+      ? (urlTopic as LeadTopicKey)
+      : defaultTopic);
+  const linkedTree =
+    urlTree && treeNames && Object.hasOwn(treeNames, urlTree)
+      ? { slug: urlTree, name: treeNames[urlTree] }
+      : null;
 
-  // links like /visit?topic=quote preselect the dropdown — read after mount
-  // (not useSearchParams) so the page can stay statically rendered
-  useEffect(() => {
-    const fromUrl = new URLSearchParams(window.location.search).get("topic");
-    if (fromUrl && LEAD_TOPICS.some((t) => t.key === fromUrl)) {
-      setTopic(fromUrl as LeadTopicKey);
-    }
-  }, []);
+  // a request that came from a tree page carries that tree, like the RFQ list
+  const sentItems =
+    items.length > 0 || !linkedTree
+      ? items
+      : [{ treeSlug: linkedTree.slug, treeName: linkedTree.name, qtyRange: "" }];
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -78,8 +99,8 @@ export function LeadForm({
           topic: topicPicker ? data.get("topic") : "",
           interest,
           channel,
-          items,
-          sourcePage: pathname,
+          items: sentItems,
+          sourcePage: linkedTree ? `/tree/${linkedTree.slug}` : pathname,
           isPro,
         }),
       });
@@ -110,6 +131,11 @@ export function LeadForm({
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 text-start">
+      {linkedTree && (
+        <p className="rounded-xl bg-sand/60 px-4 py-2.5 text-sm">
+          הבקשה לגבי: <b>{linkedTree.name}</b>
+        </p>
+      )}
       {topicPicker && (
         <label className="block text-sm">
           במה נוכל לעזור?

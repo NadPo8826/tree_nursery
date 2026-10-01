@@ -7,7 +7,8 @@ export const metadata: Metadata = { title: "צרו קשר" };
 export const revalidate = 60;
 
 export default async function VisitPage() {
-  const settings = await repo.getSettings();
+  const [settings, trees] = await Promise.all([repo.getSettings(), repo.getTrees()]);
+  const treeNames = Object.fromEntries(trees.map((t) => [t.slug, t.nameHe]));
   const waze = wazeLink(settings.addressHe, settings.navCoords);
   const gmaps = googleMapsLink(settings.addressHe, settings.navCoords);
 
@@ -67,7 +68,7 @@ export default async function VisitPage() {
         <p className="mb-5 mt-1 text-sm text-ink-muted">
           בחרו במה נוכל לעזור, השאירו פרטים — ונחזור אליכם.
         </p>
-        <LeadForm topicPicker submitLabel="שליחה — נחזור אליכם" />
+        <LeadForm topicPicker treeNames={treeNames} submitLabel="שליחה — נחזור אליכם" />
         <div className="mt-6 flex items-center justify-center gap-6 border-t border-line-sand pt-5 text-sm">
           <a
             href={whatsappLink(settings.whatsapp, "שלום, אשמח שתחזרו אליי")}
