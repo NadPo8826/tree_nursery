@@ -20,7 +20,7 @@
 
 **C. Launch polish:** sticky mobile WhatsApp/call/visit bar merged with chat + accessibility launchers, WhatsApp/phone click tracking · site-wide contrast + touch targets, menu/chat keyboard + dialog semantics, honest accessibility statement · content gaps (guides, PDF/tour promises, /visit address), shorter homepage, single hero CTA, ≤3-field forms · lint clean, CSP for video embeds · owner guide (admin vs bot).
 
-**D. Go-live ops:** §8 below + Caddy with the app bound to 127.0.0.1 and a firewall (closes the X-Forwarded-For rate-limit bypass), Umami, uptime + error alerts, off-site backups, real media (current photos are demo placeholders).
+**D. Go-live ops:** §8 below + Caddy with the app bound to 127.0.0.1 and a firewall (closes the X-Forwarded-For rate-limit bypass), Umami, uptime + error alerts, off-site **encrypted** backups of `DATA_DIR` (DB + uploads), real media (current photos are demo placeholders). Owner decisions from the catalog-v2 security review: lead retention/anonymization period; delete any Supabase project data + revoke keys if one was ever created; use Gemini for the secretary only with a paid-tier key.
 
 **Not doing:** online payments, Supabase, 360° tour (until after the shoot).
 

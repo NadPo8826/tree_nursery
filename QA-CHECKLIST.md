@@ -14,6 +14,8 @@ Run the app with `npm run dev:all` in `site/`. On a phone on the same Wi-Fi, use
 - [ ] **Single use.** Tap ✅ on an old approval message a second time. Expect "הבקשה כבר טופלה או שאינה קיימת".
 - [ ] **Photo from the field.** Send a photo with the caption "תמונה חדשה לאלון".
   - Expect: an approval message. After ✅ the photo shows on the oak's page, and its address starts with /media/.
+- [ ] **New tree preview is complete.** Ask the bot to add a new tree, giving it a story and care notes.
+  - Expect: the "🟡 לאישורך" message shows the full story and the AI-notes line ("גלוי ללקוחות דרך הצ'אט"), not a cut-off version.
 - [ ] **Quote by email** (only if Resend is set up). Ask for a quote for a lead that has an email.
   - Expect: the full email in a "🟡 לאישורך" message. Nothing is sent before ✅.
 
