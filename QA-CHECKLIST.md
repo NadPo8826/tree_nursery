@@ -47,3 +47,7 @@ Run the app with `npm run dev:all` in `site/`. On a phone on the same Wi-Fi, use
   - Ask the bot "תזכיר לי מחר בבוקר לחזור לדנה".
   - Then ask "אילו תזכורות פתוחות יש לי?" — both reminders appear.
 - [ ] **Backup.** After the next morning, `site/.data/backups/` contains a new `nursery-<date>.db`.
+- [ ] **Bot promo shows the real price.** Ask the bot "מבצע על הכליל במחיר 3,500".
+  - Expect: the preview shows the price the site will display (rounded to ₪10) and the percent.
+  - Ask for something like "מבצע על הכליל ב־500 ש״ח" (87% off). Expect a refusal ("מבצע אפשרי בין 1% ל־70%"), with no approval buttons.
+- [ ] **No "hidden price" option.** In admin → catalog, a tree's form no longer offers "מוסתר — למחיר צרו קשר". The price stays as typed.
