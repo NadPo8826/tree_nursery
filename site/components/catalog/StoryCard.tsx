@@ -25,7 +25,7 @@ export function StoryCard({ item }: { item: PublicItem }) {
         )}
         <h3 className="mt-2.5 font-display text-[22px] text-cream md:text-[28px]">
           {item.nameHe}
-          {item.tagCode && <span className="font-body text-[13px] text-ink-cream-soft md:text-sm"> · עץ {item.tagCode}</span>}
+          {item.unique && item.tagCode && <span className="font-body text-[13px] text-ink-cream-soft md:text-sm"> · עץ {item.tagCode}</span>}
         </h3>
         {item.descriptionHe && (
           <p className="mt-1.5 line-clamp-3 text-sm leading-relaxed md:text-[15px]">{item.descriptionHe}</p>

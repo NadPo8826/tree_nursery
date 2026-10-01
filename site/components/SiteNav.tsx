@@ -43,7 +43,7 @@ export function SiteNav({ hasDeals = false }: { hasDeals?: boolean }) {
 
   return (
     <header
-      className={`sticky top-0 z-50 flex flex-nowrap items-center gap-x-2 px-3 sm:gap-x-4 sm:px-5 md:px-10 transition-all duration-300 ${
+      className={`sticky top-0 z-50 flex flex-nowrap items-center gap-x-2 px-3 sm:gap-x-4 sm:px-5 md:px-10 transition-[background-color,box-shadow,padding] duration-300 ${
         overHero ? "-mb-[76px]" : ""
       } ${
         solid

@@ -17,10 +17,16 @@ describe("homeDeals", () => {
     expect(story?.slug).toBe("olive");
     expect(cards.map((c) => c.slug)).toEqual(["star", "judas"]);
   });
-  it("a starred stock tree with a height qualifies; a starred item with nothing to tell stays a card", () => {
-    const tall = makeItem({ slug: "tall", nameHe: "ברוש", starred: true, heightM: 6 });
-    expect(homeDeals(build([star, tall]).deals).story?.slug).toBe("tall");
+  it("only a one-of-a-kind tree tells a story — a stock tree's leftover age/height stay private", () => {
+    const tall = makeItem({ slug: "tall", nameHe: "ברוש", starred: true, heightM: 6, ageYears: 30 });
+    expect(homeDeals(build([star, tall]).deals).story).toBeNull();
     expect(homeDeals(build([star]).deals).story).toBeNull();
+  });
+  it("a starred tree on sale stays a deal card, so its saving is shown", () => {
+    const onSale = makeItem({ slug: "olive", nameHe: "זית", unique: true, starred: true, ageYears: 100, promo: { percent: 10 } });
+    const { story, cards } = homeDeals(build([onSale]).deals);
+    expect(story).toBeNull();
+    expect(cards.map((c) => c.slug)).toEqual(["olive"]);
   });
   it("without a starred tree every deal is a card", () => {
     const { story, cards } = homeDeals(build([judas, star]).deals);
@@ -46,6 +52,7 @@ describe("storyFigure and links", () => {
     const tall = makeItem({ slug: "t", unique: true, starred: true, heightM: 6 });
     expect(storyFigure(build([tall]).items[0])).toEqual({ value: "6", label: "מטר של עץ בוגר" });
     expect(storyFigure(build([makeItem({ slug: "x", unique: true })]).items[0])).toBeNull();
+    expect(storyFigure(build([makeItem({ slug: "s", ageYears: 30 })]).items[0])).toBeNull(); // not one-of-a-kind
   });
   it("knows whether any deal is an actual promo", () => {
     expect(hasPromoDeal(build([star]).deals)).toBe(false);
