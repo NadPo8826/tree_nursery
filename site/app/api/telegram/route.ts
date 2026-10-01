@@ -35,6 +35,7 @@ import { takePending, type PendingAction } from "@/lib/approvals";
 const refusedAt = new Map<string, number>();
 
 interface TgUpdate {
+  update_id?: number;
   message?: {
     text?: string;
     caption?: string;
@@ -167,6 +168,32 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ ok: true });
   }
+
+  // Telegram redelivers an update until it gets a 200: skip repeats (so a
+  // retry can't double a reminder or a message), and never let an internal
+  // error turn into a retry loop.
+  if (alreadySeen(update.update_id)) return NextResponse.json({ ok: true });
+  try {
+    await handleUpdate(update);
+  } catch (e) {
+    console.error("telegram update failed:", e);
+  }
+  return NextResponse.json({ ok: true });
+}
+
+const seenUpdates = new Set<number>();
+
+function alreadySeen(updateId: number | undefined): boolean {
+  if (typeof updateId !== "number") return false;
+  if (seenUpdates.has(updateId)) return true;
+  seenUpdates.add(updateId);
+  if (seenUpdates.size > 1000) {
+    seenUpdates.delete(seenUpdates.values().next().value as number); // oldest
+  }
+  return false;
+}
+
+async function handleUpdate(update: TgUpdate): Promise<unknown> {
 
   // --- inline-button taps (callback_query) -----------------------------
   const cb = update.callback_query;

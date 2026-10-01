@@ -30,13 +30,15 @@ export function parseAdminEntries(raw: string): AdminEntry[] {
         ? { name: item.slice(0, sep).trim(), chatId: item.slice(sep + 1).trim() }
         : { name: "", chatId: item };
     })
-    .filter((e) => /^-?\d{5,15}$/.test(e.chatId));
+    // private chats only: a group/channel id (negative) would make every
+    // member of that group an admin of the bot and the login flow
+    .filter((e) => /^\d{5,15}$/.test(e.chatId));
 }
 
 function envAdminEntries(): AdminEntry[] {
   const multi = parseAdminEntries(process.env.TELEGRAM_ADMIN_CHAT_IDS ?? "");
   const single = (process.env.TELEGRAM_CHAT_ID ?? "").trim();
-  return single ? [...multi, { name: "", chatId: single }] : multi;
+  return /^\d{5,15}$/.test(single) ? [...multi, { name: "", chatId: single }] : multi;
 }
 
 export async function adminEntries(): Promise<AdminEntry[]> {
