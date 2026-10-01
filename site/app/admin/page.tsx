@@ -2,19 +2,10 @@ import Link from "next/link";
 import { repo } from "@/lib/db";
 import { requireAdminPage } from "@/lib/admin-guard";
 
-export default async function AdminDashboard() {
-  await requireAdminPage();
-  const [trees, leads, analytics] = await Promise.all([
-    repo.getTrees(),
-    repo.getLeads(),
-    repo.getAnalytics(),
-  ]);
-  const newLeads = leads.filter((l) => l.status === "new").length;
-  const available = trees.filter((t) => t.availability === "available").length;
-
-  // last 7 days of traffic, oldest → newest
-  const last7 = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(Date.now() - (6 - i) * 86_400_000);
+/** The last 7 days of traffic, oldest → newest (a dynamic page: "now" is the request time). */
+function lastSevenDays(analytics: Awaited<ReturnType<typeof repo.getAnalytics>>, now = Date.now()) {
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now - (6 - i) * 86_400_000);
     const key = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(d);
     const day = analytics[key];
     return {
@@ -24,6 +15,19 @@ export default async function AdminDashboard() {
       visitors: day?.visitors.length ?? 0,
     };
   });
+}
+
+export default async function AdminDashboard() {
+  await requireAdminPage();
+  const [items, leads, analytics] = await Promise.all([
+    repo.getItems(),
+    repo.getLeads(),
+    repo.getAnalytics(),
+  ]);
+  const newLeads = leads.filter((l) => l.status === "new").length;
+  const available = items.filter((i) => i.availability === "available").length;
+
+  const last7 = lastSevenDays(analytics);
   const weekViews = last7.reduce((a, d) => a + d.views, 0);
   const weekVisitors = last7.reduce((a, d) => a + d.visitors, 0);
   const maxViews = Math.max(1, ...last7.map((d) => d.views));
@@ -44,8 +48,8 @@ export default async function AdminDashboard() {
   const cards = [
     { href: "/admin/leads", value: newLeads, label: "פניות חדשות", accent: newLeads > 0 },
     { href: "/admin/leads", value: leads.length, label: "פניות סה״כ" },
-    { href: "/admin/trees", value: trees.length, label: "עצים בקטלוג" },
-    { href: "/admin/trees", value: available, label: "זמינים עכשיו" },
+    { href: "/admin/catalog", value: items.length, label: "פריטים בקטלוג" },
+    { href: "/admin/catalog", value: available, label: "זמינים עכשיו" },
   ];
 
   return (

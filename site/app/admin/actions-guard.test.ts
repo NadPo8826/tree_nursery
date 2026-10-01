@@ -11,7 +11,6 @@ const modules = {
   content: () => import("@/app/admin/content/actions"),
   settings: () => import("@/app/admin/settings/actions"),
   catalog: () => import("@/app/admin/catalog/actions"),
-  trees: () => import("@/app/admin/trees/actions"), // legacy page — removed in Task 6
 };
 
 beforeEach(() => writes.mockClear());

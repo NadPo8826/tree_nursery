@@ -65,7 +65,11 @@ const oldSiteRedirects = [
 ].map((r) => ({ ...r, permanent: true }));
 
 /** Retired pages of this site — 301 (spec §4), fixed internal targets only. */
-const retiredRedirects = [{ source: "/sales", destination: "/catalog?f=sale", statusCode: 301 as const }];
+const retiredRedirects = [
+  { source: "/sales", destination: "/catalog?f=sale", statusCode: 301 as const },
+  // the old tree editor became /admin/catalog (bookmarks keep working)
+  { source: "/admin/trees", destination: "/admin/catalog", statusCode: 308 as const },
+];
 
 const nextConfig: NextConfig = {
   // Dev only: lets a phone on the same Wi-Fi open the dev server by LAN IP.
