@@ -142,3 +142,11 @@ Do these on your phone first, then on a computer. Use a test item, or change som
 - [ ] Ask about olive trees. The answer names real items with their real prices or "החל מ־", and any running promo.
 - [ ] Ask for something that isn't in the catalog. It says so and suggests something that is, without inventing.
 - [ ] Ask the chat to "make a discount". It can't change anything.
+
+## Catalog v2 · phase 6 — internal cleanup (2026-10-01)
+
+Nothing new to see; this is a quick check that nothing broke.
+
+- [ ] Homepage, catalog, a tree page and a product page open normally.
+- [ ] Admin → קטלוג: edit and save an item.
+- [ ] The Monday Telegram summary names the most-viewed pages by their item names, products included.

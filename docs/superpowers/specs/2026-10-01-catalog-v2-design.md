@@ -1,6 +1,6 @@
 # Catalog v2 — design spec
 
-**Status:** approved in conversation 2026-10-01 (mockups + technical design); security review folded in; written spec for owner review.
+**Status:** implemented 2026-10-01 (phases 1–6). Approved in conversation 2026-10-01 (mockups + technical design); security review folded in. Later owner decision the same day: "דיירים ותיקים" retired (see §1, §11).
 **Mockups:** https://claude.ai/artifact/Urbk7ppG5tvETiPZPSJ9Fv (canvas "Catalog v2 mockups")
 - public: direction ב + A's quick filters, filtered state, product page, request list, homepage deals; phone + desktop
 - admin: list, editor, categories, Telegram flow, desktop two-pane
@@ -127,7 +127,7 @@ JSON-LD: `Product` + `AggregateOffer` (lowPrice/highPrice over priced options, `
 
 ## 5. Public UI (shared components in `site/components/catalog/`)
 
-- `ItemCard` (variants: shelf, grid, deal), `Shelf` (horizontal snap carousel; ~2.4 cards visible on 375px; end tile "כל <קטגוריה>"; ‹ › buttons ≥ md; keyboard scrollable), `FilterChips` (links), `DealsBand` (dark band), `VeteranStoryCard`, `OptionPicker` (radio cards), `QuantityInput` (existing), `AddToListBar` (sticky on phone), `RequestList` (bottom sheet ≤ md, side drawer ≥ md) + header count button.
+- `ItemCard` (variants: shelf, grid, deal), `StoryCard`/`DealCard` (homepage), `Shelf` (horizontal snap carousel; ~2.4 cards visible on 375px; end tile "כל <קטגוריה>"; ‹ › buttons ≥ md; keyboard scrollable), `FilterChips` (links), `DealsBand` (dark band), `VeteranStoryCard`, `OptionPicker` (radio cards), `QuantityInput` (existing), `AddToListBar` (sticky on phone), `RequestList` (bottom sheet ≤ md, side drawer ≥ md) + header count button.
 - Request-list state: client context + localStorage key `rfq-v3` `{slug, optionId, qty}[]`, parsed defensively (schema check, ≤ 40 entries, never stores contact details); migrates `rfq-v2` (`{slug, qty}` → first option). Submitting posts ids only (see §8).
 - **One public shape:** `toPublicItem(item, settings, today)` is the only item shape passed to client components, JSON-LD, the sitemap and the chat assistant. It excludes `hidden` items and internal fields (`aiNotesHe` goes only to the assistant's care-notes field), and omits prices when `showPrices` is off. Server components never pass a full `CatalogItem` (or an unfiltered list) to a client component.
 - Homepage: "מבצעים חמים" section (story card for the first starred tree with an age or height + promo cards with saving and end date) replaces the old veterans/featured section and the gold sales shelf; hidden when `hotDeals` is empty. Nav "מבצעים" link follows `hotDeals.length > 0` and points at the homepage section (`/#deals`).
