@@ -1,51 +1,43 @@
 import Link from "next/link";
 import { isAuthenticated } from "@/lib/auth";
+import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminToaster } from "@/components/admin/AdminToaster";
 import { logoutAction } from "./login/actions";
 
 export const metadata = { title: "ניהול המשתלה" };
+
+function LogoutButton() {
+  return (
+    <form action={logoutAction}>
+      <button className="min-h-11 text-sm text-ink-cream-soft hover:text-ink-cream">יציאה</button>
+    </form>
+  );
+}
 
 export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
   const authed = await isAuthenticated();
 
   return (
     <div className="min-h-screen bg-cream">
-      <header className="flex flex-wrap items-center gap-6 bg-soil px-6 py-3 text-ink-cream">
-        <span className="flex items-center gap-3">
+      <header className="sticky top-0 z-50 flex h-14 items-center gap-2 bg-soil px-1.5 text-ink-cream lg:h-[60px] lg:gap-7 lg:px-7">
+        {authed && <AdminNav logout={<LogoutButton />} />}
+        <Link href="/admin" className="flex shrink-0 items-center gap-2 lg:order-first">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" className="h-9 w-auto" />
+          <img src="/logo.png" alt="" className="hidden h-8 w-auto sm:block" />
           <span className="font-display text-lg">ניהול המשתלה</span>
-        </span>
-        {authed && (
-          <>
-            <nav className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-cream-soft">
-              <Link href="/admin" className="hover:text-ink-cream">ראשי</Link>
-              <Link href="/admin/catalog" className="hover:text-ink-cream">קטלוג</Link>
-              <Link href="/admin/leads" className="hover:text-ink-cream">פניות</Link>
-              <Link href="/admin/media" className="hover:text-ink-cream">מדיה</Link>
-              <Link href="/admin/quotes" className="hover:text-ink-cream">המלצות</Link>
-              <Link href="/admin/guides" className="hover:text-ink-cream">מדריכים</Link>
-              <Link href="/admin/projects" className="hover:text-ink-cream">פרויקטים</Link>
-              <Link href="/admin/ai" className="hover:text-ink-cream">עוזר חכם</Link>
-              <Link href="/admin/telegram" className="hover:text-ink-cream">מזכיר</Link>
-              <Link href="/admin/settings" className="hover:text-ink-cream">הגדרות</Link>
-            </nav>
-            <form action={logoutAction} className="ms-auto">
-              <button className="text-xs text-ink-cream-soft hover:text-ink-cream">
-                יציאה
-              </button>
-            </form>
-          </>
-        )}
-        <Link
-          href="/"
-          className="text-xs text-gold-bright hover:underline"
-          target="_blank"
-        >
-          לאתר ↗
         </Link>
+        <div className="ms-auto flex items-center gap-4">
+          {authed && (
+            <span className="hidden lg:block">
+              <LogoutButton />
+            </span>
+          )}
+          <a href="/" target="_blank" className="flex min-h-11 items-center px-2.5 text-[13px] text-gold-bright hover:underline">
+            לאתר ↗
+          </a>
+        </div>
       </header>
-      <div className="mx-auto max-w-5xl px-4 py-8">{children}</div>
+      <div className="mx-auto max-w-5xl px-4 py-6 lg:py-8">{children}</div>
       <AdminToaster />
     </div>
   );
