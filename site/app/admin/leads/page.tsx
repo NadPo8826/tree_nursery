@@ -3,41 +3,31 @@ import { repo } from "@/lib/db";
 import type { Lead } from "@/lib/db";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { SaveButton } from "@/components/admin/SaveButton";
-import { deleteLeadAction, setLeadStatusAction } from "./actions";
+import { StatusSelect } from "@/components/admin/leads/StatusSelect";
+import { deleteLeadAction } from "./actions";
 import { formatLeadItem } from "@/lib/lead-items";
+import { LEAD_RETENTION_MONTHS, leadKind, type LeadKind } from "@/lib/lead-lifecycle";
 
-const statusLabels = [
-  ["new", "חדש"],
-  ["contacted", "נוצר קשר"],
-  ["visited", "ביקרו"],
-  ["planted", "נטעו"],
-] as const;
+const PAGE_SIZE = 30;
 
 const channelLabels: Record<string, string> = {
   form: "טופס",
-  rfq: "בחירת עצים",
+  rfq: "רשימת הצעת מחיר",
   ai_chat: "צ'אט",
   whatsapp_click: "וואטסאפ",
   manual: "ידני / טלפון",
 };
 
-type Tab = "all" | "quote" | "visit" | "callback" | "question" | "pro" | "other";
+type Tab = "all" | LeadKind | "archive";
 
-function leadTab(lead: Lead): Exclude<Tab, "all"> {
-  if (lead.isPro) return "pro";
-  if (lead.channel === "rfq" || lead.topic === "quote") return "quote";
-  switch (lead.topic) {
-    case "visit":
-      return "visit";
-    case "callback":
-      return "callback";
-    case "question":
-      return "question";
-  }
-  // legacy leads (before the topic dropdown) carried only interest text
-  if (lead.channel === "form" && lead.interest.includes("ביקור")) return "visit";
-  return "other";
-}
+const kindLabels: Record<LeadKind, string> = {
+  callback: "יצירת קשר",
+  visit: "תיאום ביקור",
+  quote: "הצעת מחיר",
+  question: "שאלה",
+  pro: "איש מקצוע",
+  other: "אחר",
+};
 
 const tabs: { key: Tab; label: string }[] = [
   { key: "all", label: "הכול" },
@@ -47,171 +37,222 @@ const tabs: { key: Tab; label: string }[] = [
   { key: "question", label: "שאלות" },
   { key: "pro", label: "אנשי מקצוע" },
   { key: "other", label: "אחר" },
+  { key: "archive", label: "ארכיון" },
 ];
 
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("he-IL", { timeZone: "Asia/Jerusalem", dateStyle: "short", timeStyle: "short" });
+
+/** The one line under the name: what the lead is about, at a glance. */
+function gist(lead: Lead): string {
+  if (lead.items.length > 0) {
+    const first = lead.items[0].itemName;
+    return lead.items.length === 1 ? first : `${first} ועוד ${lead.items.length - 1}`;
+  }
+  return lead.interest || lead.message;
+}
+
+function LeadRow({ lead }: { lead: Lead }) {
+  const anonymized = Boolean(lead.anonymizedAt);
+  return (
+    <li
+      className={`flex items-start gap-2 rounded-[14px_14px_32px_14px] border-[1.5px] bg-card py-1.5 pe-2 ps-3 ${
+        lead.status === "new" ? "border-clay-deep" : "border-line-sand"
+      }`}
+    >
+      <details className="group min-w-0 flex-1">
+        <summary className="flex min-h-11 cursor-pointer list-none flex-col justify-center gap-0.5 rounded-lg py-1 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-baseline gap-2">
+            <b className={`truncate ${anonymized ? "font-normal italic text-ink-muted" : ""}`}>
+              {anonymized ? "פרטים נמחקו" : lead.name}
+            </b>
+            {!anonymized && (
+              <span dir="ltr" className="hidden shrink-0 text-[13px] text-ink-soft tabular-nums sm:inline">
+                {lead.phone}
+              </span>
+            )}
+            <span className="ms-auto shrink-0 text-xs text-ink-muted tabular-nums">{when(lead.createdAt)}</span>
+          </span>
+          <span className="flex gap-1.5 text-xs text-ink-muted">
+            <span className="shrink-0">
+              {kindLabels[leadKind(lead)]} · {channelLabels[lead.channel] ?? lead.channel}
+            </span>
+            {gist(lead) && <span className="truncate">· {gist(lead)}</span>}
+            <span aria-hidden className="ms-auto shrink-0 text-clay-deep transition-transform group-open:rotate-180">
+              ▾
+            </span>
+          </span>
+        </summary>
+        <div className="mb-1.5 mt-1 space-y-2 border-t border-line-sand pt-2.5 text-sm">
+          {!anonymized && (
+            <p className="flex flex-wrap gap-x-4 gap-y-1">
+              <a href={`tel:${lead.phone}`} className="flex min-h-11 items-center gap-1.5 font-semibold text-clay-deep">
+                חיוג
+                <span dir="ltr" className="tabular-nums">
+                  {lead.phone}
+                </span>
+              </a>
+              {lead.email && (
+                <a href={`mailto:${lead.email}`} dir="ltr" className="flex min-h-11 items-center text-clay-deep">
+                  {lead.email}
+                </a>
+              )}
+            </p>
+          )}
+          {lead.interest && <p>{lead.interest}</p>}
+          {lead.items.length > 0 && (
+            <ul className="flex flex-wrap gap-1.5 text-xs">
+              {lead.items.map((item, n) => (
+                <li key={`${item.itemSlug}-${n}`} className="rounded-full bg-sand px-2.5 py-1">
+                  {formatLeadItem(item)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {lead.message && <p className="whitespace-pre-wrap text-ink-soft">{lead.message}</p>}
+          {(lead.quotesSent?.length ?? 0) > 0 && (
+            <details className="rounded-xl border border-line-sand bg-cream/60">
+              <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[13px] font-semibold text-clay-deep">
+                הצעות מחיר שנשלחו ({lead.quotesSent!.length})
+              </summary>
+              <div className="space-y-3 border-t border-line-sand px-3 py-2.5">
+                {lead.quotesSent!.map((q, i) => (
+                  <div key={i}>
+                    <p className="text-xs text-ink-muted">
+                      {when(q.at)} · {q.via === "email" ? "נשלחה במייל ללקוח" : "נמסרה אליכם בטלגרם (לשליחה ידנית)"}
+                    </p>
+                    {q.body && <p className="mt-1 whitespace-pre-wrap rounded-lg bg-card p-2.5 text-[13px]">{q.body}</p>}
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+          <div className="flex flex-wrap items-center gap-x-3 text-xs text-ink-muted">
+            {lead.sourcePage && (
+              <span>
+                מקור: <bdi dir="ltr">{lead.sourcePage}</bdi>
+              </span>
+            )}
+            {lead.closedAt && <span>נסגרה {when(lead.closedAt)}</span>}
+            {/* two-step delete: the summary reveals the real (red) button,
+                so one stray tap can never erase a customer */}
+            <details className="ms-auto">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center px-1 text-xs text-ink-muted hover:text-red-700">
+                מחיקה
+              </summary>
+              <form action={deleteLeadAction} className="text-end">
+                <input type="hidden" name="id" value={lead.id} />
+                <SaveButton
+                  toast="הפנייה נמחקה"
+                  className="min-h-11 rounded-full border border-red-700 px-3.5 text-xs font-semibold text-red-700 hover:bg-red-700 hover:text-white"
+                >
+                  אישור מחיקה סופית
+                </SaveButton>
+              </form>
+            </details>
+          </div>
+        </div>
+      </details>
+      <StatusSelect id={lead.id} status={lead.status} name={anonymized ? "" : lead.name} />
+    </li>
+  );
+}
+
+/**
+ * Leads, densest first: one compact row each (tap for details), a status
+ * control per row, tabs by kind, finished leads in the archive, 30 per page
+ * straight from the database.
+ */
 export default async function AdminLeadsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; page?: string }>;
 }) {
   await requireAdminPage();
-  const leads = await repo.getLeads();
-  const active = ((await searchParams).tab ?? "all") as Tab;
-
-  const counts = new Map<Tab, number>([["all", leads.length]]);
-  for (const lead of leads) {
-    const t = leadTab(lead);
-    counts.set(t, (counts.get(t) ?? 0) + 1);
-  }
-  const shown =
-    active === "all" ? leads : leads.filter((l) => leadTab(l) === active);
+  const sp = await searchParams;
+  const active: Tab = tabs.some((t) => t.key === sp.tab) ? (sp.tab as Tab) : "all";
+  const page = Math.max(1, Math.floor(Number(sp.page) || 1));
+  const [counts, { leads, total }] = await Promise.all([
+    repo.leadCounts(),
+    repo.listLeadsPage({
+      view: active === "archive" ? "archive" : "active",
+      ...(active !== "all" && active !== "archive" && { kind: active }),
+      page,
+      pageSize: PAGE_SIZE,
+    }),
+  ]);
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const count = (t: Tab) => (t === "archive" ? counts.archive : counts.active[t]);
+  const href = (t: Tab, p = 1) => {
+    const q = new URLSearchParams();
+    if (t !== "all") q.set("tab", t);
+    if (p > 1) q.set("page", String(p));
+    const s = q.toString();
+    return s ? `/admin/leads?${s}` : "/admin/leads";
+  };
 
   return (
     <div>
       <h1 className="font-display text-3xl">פניות</h1>
 
-      <nav className="mt-5 flex flex-wrap gap-2">
+      <nav aria-label="סוגי פניות" className="no-scrollbar -mx-4 mt-4 flex gap-1.5 overflow-x-auto px-4 pb-1">
         {tabs.map((t) => (
           <Link
             key={t.key}
-            href={t.key === "all" ? "/admin/leads" : `/admin/leads?tab=${t.key}`}
-            className={`rounded-full border-[1.5px] px-4 py-1.5 text-sm transition-colors ${
-              active === t.key
-                ? "border-clay bg-clay text-white"
-                : "border-line-warm bg-card hover:border-clay"
-            }`}
+            href={href(t.key)}
+            aria-current={active === t.key ? "page" : undefined}
+            className={`flex h-10 shrink-0 items-center whitespace-nowrap rounded-full border-[1.5px] px-3.5 text-[13px] transition-colors ${
+              active === t.key ? "border-soil bg-soil text-cream" : "border-line-warm bg-card hover:border-clay-deep"
+            } ${t.key === "archive" ? "ms-auto" : ""}`}
           >
             {t.label}
-            <span className="ms-1.5 text-xs opacity-75 tabular-nums">
-              {counts.get(t.key) ?? 0}
-            </span>
+            <span className="ms-1.5 text-xs opacity-75 tabular-nums">{count(t.key)}</span>
           </Link>
         ))}
       </nav>
 
-      {shown.length === 0 && (
-        <p className="mt-6 text-sm text-ink-muted">
-          אין פניות בקטגוריה הזו עדיין. פנייה חדשה תופיע כאן — ותקבלו התראה
-          במייל/טלגרם (אם הוגדרו).
+      {active === "archive" && (
+        <p className="mt-3 text-[13px] text-ink-muted">
+          פניות שסומנו „נטעו” או „לא רלוונטי”. {LEAD_RETENTION_MONTHS} חודשים אחרי הסגירה נמחקים מהן אוטומטית השם, הטלפון,
+          המייל והטקסט — המספרים לסטטיסטיקה נשמרים. שינוי סטטוס מחזיר פנייה לרשימה הפעילה.
         </p>
       )}
 
-      <div className="mt-5 space-y-3">
-        {shown.map((lead) => (
-          <div
-            key={lead.id}
-            className={`rounded-2xl border-[1.5px] bg-card p-5 ${
-              lead.status === "new" ? "border-clay" : "border-line-sand"
-            }`}
-          >
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-              <b className="font-display text-lg">{lead.name}</b>
-              <a
-                href={`tel:${lead.phone}`}
-                className="text-sm text-clay-deep tabular-nums"
-                dir="ltr"
-              >
-                {lead.phone}
-              </a>
-              {lead.email && (
-                <a
-                  href={`mailto:${lead.email}`}
-                  className="text-sm text-clay-deep"
-                  dir="ltr"
-                >
-                  {lead.email}
-                </a>
-              )}
-              <span className="text-xs text-ink-muted">
-                {channelLabels[lead.channel] ?? lead.channel}
-                {lead.isPro && " · ⚑ מקצועי"}
-              </span>
-              <span className="ms-auto text-xs text-ink-muted tabular-nums">
-                {new Date(lead.createdAt).toLocaleString("he-IL", {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
-              </span>
-            </div>
-            {lead.interest && <p className="mt-2 text-sm">{lead.interest}</p>}
-            {lead.items.length > 0 && (
-              <ul className="mt-2 flex flex-wrap gap-2 text-xs">
-                {lead.items.map((item, n) => (
-                  <li
-                    key={`${item.itemSlug}-${n}`}
-                    className="rounded-full bg-sand px-3 py-1"
-                  >
-                    {formatLeadItem(item)}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {lead.message && (
-              <p className="mt-2 text-sm text-ink-soft">{lead.message}</p>
-            )}
-            {(lead.quotesSent?.length ?? 0) > 0 && (
-              <details className="mt-3 rounded-xl border border-line-sand bg-cream/60">
-                <summary className="cursor-pointer px-4 py-2.5 text-sm font-semibold text-clay-deep">
-                  ✉ הצעות מחיר שנשלחו ({lead.quotesSent!.length})
-                </summary>
-                <div className="space-y-3 border-t border-line-sand px-4 py-3">
-                  {lead.quotesSent!.map((q, i) => (
-                    <div key={i}>
-                      <p className="text-xs text-ink-muted">
-                        {new Date(q.at).toLocaleString("he-IL", {
-                          timeZone: "Asia/Jerusalem",
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        })}
-                        {" · "}
-                        {q.via === "email"
-                          ? "נשלחה במייל ללקוח"
-                          : "נמסרה אליכם בטלגרם (לשליחה ידנית)"}
-                      </p>
-                      <p className="mt-1 whitespace-pre-wrap rounded-lg bg-card p-3 text-sm">
-                        {q.body}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <form action={setLeadStatusAction} className="flex flex-wrap gap-2">
-                <input type="hidden" name="id" value={lead.id} />
-                {statusLabels.map(([value, label]) => (
-                  <SaveButton
-                    key={value}
-                    toast="הסטטוס עודכן"
-                    name="status"
-                    value={value}
-                    className={`rounded-full border px-3.5 py-1.5 text-xs transition-colors ${
-                      lead.status === value
-                        ? "border-clay bg-clay text-white"
-                        : "border-line-warm hover:border-clay"
-                    }`}
-                  >
-                    {label}
-                  </SaveButton>
-                ))}
-              </form>
-              {/* two-step delete: the summary reveals the real (red) button,
-                  so one stray tap can never erase a customer */}
-              <details className="ms-auto">
-                <summary className="cursor-pointer list-none rounded-full px-3 py-1.5 text-xs text-ink-muted hover:text-red-700">
-                  מחיקה
-                </summary>
-                <form action={deleteLeadAction} className="mt-1 text-end">
-                  <input type="hidden" name="id" value={lead.id} />
-                  <SaveButton toast="הפנייה נמחקה" className="rounded-full border border-red-700 px-3.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-700 hover:text-white">
-                    אישור מחיקה סופית
-                  </SaveButton>
-                </form>
-              </details>
-            </div>
-          </div>
-        ))}
-      </div>
+      {leads.length === 0 ? (
+        <p className="mt-6 text-sm text-ink-muted">
+          {active === "archive"
+            ? "הארכיון ריק."
+            : "אין פניות פתוחות כאן. פנייה חדשה תופיע כאן — ותקבלו התראה במייל/טלגרם (אם הוגדרו)."}
+        </p>
+      ) : (
+        <ul className="mt-3 space-y-1.5">
+          {leads.map((lead) => (
+            <LeadRow key={`${lead.id}-${lead.status}`} lead={lead} />
+          ))}
+        </ul>
+      )}
+
+      {pages > 1 && (
+        <nav aria-label="עמודים" className="mt-5 flex items-center justify-between text-sm">
+          {page > 1 ? (
+            <Link href={href(active, page - 1)} className="flex min-h-11 items-center font-semibold text-clay-deep">
+              → הקודמות
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-ink-muted tabular-nums">
+            עמוד {page} מתוך {pages}
+          </span>
+          {page < pages ? (
+            <Link href={href(active, page + 1)} className="flex min-h-11 items-center font-semibold text-clay-deep">
+              הבאות ←
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </div>
   );
 }

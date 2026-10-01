@@ -3,13 +3,14 @@ import path from "node:path";
 import { dataDir } from "./data-dir";
 import { seedDbShape } from "./defaults";
 import { importDbShape } from "./import";
-import { DB_FILE, openDatabase, openMemoryDatabase, type Db } from "./sqlite";
+import { DB_FILE, openDatabase, openForBuild, openMemoryDatabase, type Db } from "./sqlite";
 
 const g = globalThis as typeof globalThis & { __nurseryDb?: Db };
 
 /**
  * The process-wide connection (survives dev hot reloads). Rules (spec §3):
- * - `next build` never writes: read-only file, or an empty in-memory DB;
+ * - `next build` never writes: the file read-only (an upgraded in-memory copy
+ *   when its schema is older), or an empty in-memory DB;
  * - db.json without nursery.db → refuse until `npm run db:migrate`;
  * - production never creates or seeds a DB;
  * - development seeds data/* only when there is no data at all.
@@ -21,7 +22,7 @@ export function getDb(): Db {
   const building = process.env.NEXT_PHASE === "phase-production-build";
   let db: Db;
   if (building) {
-    db = fs.existsSync(file) ? openDatabase(dir, { readonly: true }) : openMemoryDatabase();
+    db = fs.existsSync(file) ? openForBuild(dir) : openMemoryDatabase();
   } else if (fs.existsSync(file)) {
     db = openDatabase(dir, { mustExist: true });
   } else if (fs.existsSync(path.join(dir, "db.json"))) {

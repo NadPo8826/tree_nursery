@@ -3,6 +3,8 @@ import {
   LEAD_RETENTION_MONTHS,
   anonymizeLead,
   isClosed,
+  isLeadStatus,
+  LEAD_STATUSES,
   leadKind,
   retentionCutoff,
   withStatus,
@@ -88,5 +90,19 @@ describe("retention", () => {
     expect(rfq.interest).toBe("בקשת הצעת מחיר ל־2 פריטים");
     const topic = anonymizeLead(lead({ topic: "visit", interest: "תיאום ביקור במשתלה" }), "x");
     expect(topic.interest).toBe("תיאום ביקור במשתלה");
+  });
+});
+
+describe("statuses", () => {
+  it("lists every status with its Hebrew label, and recognizes only those", () => {
+    expect(LEAD_STATUSES.map((s) => [s.key, s.labelHe])).toEqual([
+      ["new", "חדש"],
+      ["contacted", "נוצר קשר"],
+      ["visited", "ביקרו"],
+      ["planted", "נטעו"],
+      ["irrelevant", "לא רלוונטי"],
+    ]);
+    expect(isLeadStatus("irrelevant")).toBe(true);
+    expect(isLeadStatus("deleted")).toBe(false);
   });
 });

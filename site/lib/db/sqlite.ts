@@ -76,3 +76,25 @@ export function openMemoryDatabase(): Db {
   applySchema(db);
   return db;
 }
+
+/**
+ * `next build` never writes the data file. When the file is already at the
+ * current schema it is read in place (read-only); when it is older — a new
+ * release being built before the running server has upgraded it — the build
+ * reads an in-memory copy upgraded to the current schema, so the new code's
+ * queries work and the file on disk stays exactly as it was.
+ */
+export function openForBuild(dir: string): Db {
+  const db = openDatabase(dir, { readonly: true });
+  if ((db.pragma("user_version", { simple: true }) as number) >= SCHEMA_VERSION) return db;
+  const image = db.serialize();
+  db.close();
+  // the file is in WAL mode, which an in-memory database can't use: mark the
+  // copy's header (bytes 18–19) as a plain rollback-journal database
+  image[18] = 1;
+  image[19] = 1;
+  const copy = new Database(image);
+  copy.pragma("foreign_keys = ON");
+  applySchema(copy);
+  return copy;
+}

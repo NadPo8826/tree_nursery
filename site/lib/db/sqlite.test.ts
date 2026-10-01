@@ -3,7 +3,7 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { SCHEMA_SQL, SCHEMA_VERSION } from "@/lib/db/schema";
-import { DB_FILE, openDatabase, openMemoryDatabase } from "@/lib/db/sqlite";
+import { DB_FILE, openDatabase, openForBuild, openMemoryDatabase } from "@/lib/db/sqlite";
 import { tempDataDirs } from "@/lib/testing/temp-db";
 
 const t = tempDataDirs();
@@ -114,5 +114,27 @@ describe("schema v4", () => {
       { id: "r", kind: "quote" },
       { id: "v", kind: "visit" },
     ]);
+  });
+});
+
+describe("openForBuild", () => {
+  it("reads an older-schema file through an upgraded in-memory copy, never touching the file", () => {
+    const dir = t.dir();
+    const v3 = new Database(path.join(dir, DB_FILE));
+    v3.pragma("journal_mode = WAL"); // like the real file
+    v3.exec(SCHEMA_SQL);
+    v3.pragma("user_version = 3");
+    v3.prepare("INSERT INTO leads (id, created_at, status, json) VALUES ('a', '2026-01-01', 'new', '{\"id\":\"a\",\"channel\":\"rfq\",\"interest\":\"\",\"isPro\":false,\"items\":[]}')").run();
+    v3.close();
+    const db = t.track(openForBuild(dir));
+    expect(db.prepare("SELECT kind FROM leads WHERE id = 'a'").get()).toEqual({ kind: "quote" });
+    const onDisk = t.track(new Database(path.join(dir, DB_FILE), { readonly: true }));
+    expect(onDisk.pragma("user_version", { simple: true })).toBe(3);
+  });
+  it("reads a current file read-only as before", () => {
+    const dir = t.dir();
+    t.track(openDatabase(dir)).close();
+    const db = t.track(openForBuild(dir));
+    expect(db.readonly).toBe(true);
   });
 });

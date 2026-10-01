@@ -7,6 +7,7 @@ import { dataDir } from "@/lib/db/data-dir";
 import { logTelegram, tgSendToAdmins } from "@/lib/telegram";
 import { israelToday } from "@/lib/catalog";
 import { pageLabel, promoCount } from "@/lib/digest";
+import { retentionCutoff } from "@/lib/lead-lifecycle";
 
 /**
  * The secretary's clock — called every minute (systemd/Vercel cron in
@@ -221,8 +222,12 @@ export async function GET(req: NextRequest) {
       logTelegram("cron", `גיבוי יומי של מסד הנתונים נשמר (${path.basename(file)})`);
       state.lastBackupDate = ilDate;
       stateChanged = true;
+      // retention: finished leads lose the person's details LEAD_RETENTION_MONTHS after closing
+      // (runs right after a good backup, once a day)
+      const erased = await repo.anonymizeClosedLeads(retentionCutoff(new Date(now)), new Date(now).toISOString());
+      if (erased > 0) logTelegram("cron", `נמחקו פרטים אישיים מ־${erased} פניות סגורות ישנות (מדיניות שמירה)`);
     } catch (e) {
-      console.error("nightly backup failed:", e);
+      console.error("nightly backup / retention failed:", e);
     }
   }
 

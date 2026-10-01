@@ -23,6 +23,18 @@ export function leadKind(lead: Pick<Lead, "isPro" | "channel" | "topic" | "inter
   return "other";
 }
 
+export const LEAD_STATUSES: readonly { key: LeadStatus; labelHe: string }[] = [
+  { key: "new", labelHe: "חדש" },
+  { key: "contacted", labelHe: "נוצר קשר" },
+  { key: "visited", labelHe: "ביקרו" },
+  { key: "planted", labelHe: "נטעו" },
+  { key: "irrelevant", labelHe: "לא רלוונטי" },
+];
+
+export function isLeadStatus(value: unknown): value is LeadStatus {
+  return LEAD_STATUSES.some((s) => s.key === value);
+}
+
 export const CLOSED_STATUSES: readonly LeadStatus[] = ["planted", "irrelevant"];
 
 export function isClosed(status: LeadStatus): boolean {
