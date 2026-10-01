@@ -149,4 +149,4 @@ Nothing new to see; this is a quick check that nothing broke.
 
 - [ ] Homepage, catalog, a tree page and a product page open normally.
 - [ ] Admin → קטלוג: edit and save an item.
-- [ ] The Monday Telegram summary names the most-viewed pages by their item names, products included.
+- [ ] The weekly Telegram summary names the most-viewed pages by their item names, products included.
