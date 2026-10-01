@@ -1,5 +1,4 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { revalidatePath } from "next/cache";
 import { randomUUID } from "crypto";
 import { repo } from "@/lib/db";
 import type { Lead, LeadStatus, Reminder } from "@/lib/db";
@@ -15,6 +14,7 @@ import { emailFrom, rtlEmailHtml } from "@/lib/notify";
 import { safeCalculate } from "@/lib/calc";
 import { isUploadedPhoto } from "@/lib/uploads";
 import { formatLeadItem } from "@/lib/lead-items";
+import { publishCatalogChange } from "@/lib/catalog-publish";
 import { legacyPromo } from "@/lib/db/tree-adapter";
 import { runGeminiLoop } from "@/lib/gemini";
 import {
@@ -37,20 +37,6 @@ import {
 
 const MAX_TOOL_ROUNDS = 6;
 const client = new Anthropic();
-
-/**
- * Catalog writes from Telegram must hit the public pages immediately —
- * the same revalidation the admin panel runs on save. Without it the
- * change lands in the DB but home/catalog keep serving their cached
- * static copy until the next ISR window.
- */
-function publishCatalogChange(): void {
-  try {
-    revalidatePath("/", "layout"); // prices/photos affect every page
-  } catch (e) {
-    console.error("revalidate after catalog change failed:", e);
-  }
-}
 
 export interface SecretaryTurn {
   role: "user" | "assistant";

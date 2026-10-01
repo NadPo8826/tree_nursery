@@ -3,6 +3,8 @@ import { createSqliteRepo, createSyncStore } from "@/lib/db/sqlite-store";
 import { tempDataDirs } from "@/lib/testing/temp-db";
 import type { Lead, Reminder } from "@/lib/db/store";
 import type { Tree } from "@/lib/types";
+import { CategoryInUseError, ItemConflictError } from "@/lib/db/items";
+import { makeItem } from "@/lib/testing/fixtures";
 
 const t = tempDataDirs();
 const store = () => createSyncStore(t.db());
@@ -138,5 +140,25 @@ describe("catalog reads", () => {
     expect(s.getItem("carob")?.categorySlug).toBe("צל-ונוי");
     expect(s.getItem("nope")).toBeUndefined();
     expect(s.getCategories().map((c) => c.slug)).toContain("צל-ונוי");
+  });
+});
+
+describe("catalog writes", () => {
+  it("inserts, updates with rev, toggles and deletes through the store", () => {
+    const s = store();
+    s.upsertCategory({ slug: "השקיה", nameHe: "השקיה", kind: "product", introHe: "", sort: 0 });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { rev: _r, ...draft } = makeItem({ slug: "drip", kind: "product", categorySlug: "השקיה" });
+    const saved = s.insertItem(draft);
+    expect(saved.rev).toBe(1);
+    expect(s.updateItem({ ...saved, nameHe: "ערכת טפטוף" }).rev).toBe(2);
+    expect(() => s.updateItem({ ...saved, nameHe: "ישן" })).toThrow(ItemConflictError);
+    expect(s.setItemStar("drip", true).starred).toBe(true);
+    expect(s.setItemAvailability("drip", "sold").availability).toBe("sold");
+    expect(s.setItemPromo("drip", { percent: 15 }).promo).toEqual({ percent: 15 });
+    expect(() => s.deleteCategory("השקיה")).toThrow(CategoryInUseError);
+    s.deleteItem("drip");
+    s.deleteCategory("השקיה");
+    expect(s.getCategories().map((c) => c.slug)).not.toContain("השקיה");
   });
 });

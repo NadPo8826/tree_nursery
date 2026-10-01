@@ -1,6 +1,6 @@
 ﻿import type { PageviewBatch } from "@/lib/track-paths";
 import type { LegacyLeadItem } from "@/lib/lead-items";
-import type { CatalogItem, Category, Guide, LeadItem, Project, Tree } from "@/lib/types";
+import type { Availability, CatalogItem, Category, Guide, LeadItem, Project, Promo, Tree } from "@/lib/types";
 
 /** Lead captured from any channel (form / RFQ / AI chat). */
 export type LeadStatus = "new" | "contacted" | "visited" | "planted";
@@ -222,10 +222,21 @@ export interface Repo {
   upsertTree(tree: Tree): Promise<void>;
   deleteTree(slug: string): Promise<void>;
 
-  /** Catalog v2 reads (writes arrive with the admin catalog, phase 4). */
+  /** Catalog v2. Writes validate first (lib/catalog-validate) and publish after (lib/catalog-publish). */
   getItems(): Promise<CatalogItem[]>;
   getItem(slug: string): Promise<CatalogItem | undefined>;
   getCategories(): Promise<Category[]>;
+  insertItem(item: Omit<CatalogItem, "rev">): Promise<CatalogItem>;
+  /** Refuses a stale `rev` (ItemConflictError) — never a silent overwrite. */
+  updateItem(item: CatalogItem): Promise<CatalogItem>;
+  setItemStar(slug: string, starred: boolean): Promise<CatalogItem>;
+  setItemAvailability(slug: string, availability: Availability): Promise<CatalogItem>;
+  setItemPromo(slug: string, promo: Promo | undefined): Promise<CatalogItem>;
+  deleteItem(slug: string): Promise<void>;
+  upsertCategory(category: Category): Promise<void>;
+  /** Refuses a category that still has items (CategoryInUseError). */
+  deleteCategory(slug: string): Promise<void>;
+  reorderCategories(slugs: string[]): Promise<void>;
 
   getLeads(): Promise<Lead[]>;
   addLead(lead: Lead): Promise<void>;
