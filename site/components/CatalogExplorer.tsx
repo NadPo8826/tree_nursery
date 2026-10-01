@@ -6,6 +6,7 @@ import { whatsappLink } from "@/lib/site";
 import { TreeCard } from "@/components/TreeCard";
 import { LeadForm } from "@/components/LeadForm";
 import { QuantityInput } from "@/components/QuantityInput";
+import { countHe } from "@/lib/catalog";
 
 interface RfqItem {
   slug: string;
@@ -198,7 +199,9 @@ export function CatalogExplorer({
                     </span>
                   )}
                   <span className="ms-auto text-xs text-ink-muted tabular-nums">
-                    {group.trees.length} {group.isVeterans ? "עצים" : "זנים"}
+                    {group.isVeterans
+                      ? countHe(group.trees.length, "עץ אחד", "עצים")
+                      : countHe(group.trees.length, "זן אחד", "זנים")}
                   </span>
                   <svg
                     width="18"

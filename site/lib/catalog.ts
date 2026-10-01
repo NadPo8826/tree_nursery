@@ -42,3 +42,8 @@ export function hasPromo(t: Tree): boolean {
 export function isOnSale(t: Tree): boolean {
   return hasPromo(t) && t.availability !== "sold";
 }
+
+/** Hebrew count phrase: 1 → `one` ("זן אחד"), otherwise "<n> <many>" ("3 זנים"). */
+export function countHe(n: number, one: string, many: string): string {
+  return n === 1 ? one : `${n} ${many}`;
+}

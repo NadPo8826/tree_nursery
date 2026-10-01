@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOnSale } from "@/lib/catalog";
+import { countHe, isOnSale } from "@/lib/catalog";
 import type { Tree } from "@/lib/types";
 
 const tree = (over: Partial<Tree>): Tree => ({
@@ -20,5 +20,13 @@ describe("isOnSale", () => {
   it("is false for sold-out items of any sale type (deals shelf shows only buyable items)", () => {
     expect(isOnSale(tree({ availability: "sold", saleType: "unique" }))).toBe(false);
     expect(isOnSale(tree({ availability: "sold", saleType: "stock" }))).toBe(false);
+  });
+});
+
+describe("countHe", () => {
+  it("uses the singular phrase for one and a number + plural otherwise", () => {
+    expect(countHe(1, "זן אחד", "זנים")).toBe("זן אחד");
+    expect(countHe(3, "זן אחד", "זנים")).toBe("3 זנים");
+    expect(countHe(0, "זן אחד", "זנים")).toBe("0 זנים");
   });
 });

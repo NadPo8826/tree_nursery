@@ -101,7 +101,7 @@ export default async function CategoryPage({
       <p className="mt-2 max-w-xl text-sm text-ink-muted">
         {isVeterans
           ? "עצים יחידים במינם — כל אחד קיים פעם אחת, עם סיפור משלו, ונמכר אחד־אחד."
-          : `${shown.length} זנים של ${name} שגדלים אצלנו בשורות — עמוד ייעודי לכל עץ.`}
+          : `${shown.length === 1 ? `זן אחד של ${name} שגדל` : `${shown.length} זנים של ${name} שגדלים`} אצלנו בשורות — עמוד ייעודי לכל עץ.`}
       </p>
 
       <div className="mt-8 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
