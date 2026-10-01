@@ -5,12 +5,15 @@ import { ShelfRow } from "./ShelfRow";
 /** A titled shelf: heading + count + link, the swipe row, and an end tile to the full category. */
 export function Shelf({
   title,
+  heading,
   count,
   intro,
   href,
   children,
 }: {
   title: string;
+  /** Shown instead of the title (links still say "לכל <title>"). */
+  heading?: string;
   count?: number;
   intro?: string;
   href: string;
@@ -20,7 +23,7 @@ export function Shelf({
     <section className="pt-7 md:pt-10">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-display text-[22px] md:text-[26px]">
-          {title}
+          {heading ?? title}
           {count !== undefined && <span className="font-body text-[13px] font-normal text-ink-muted"> · {count}</span>}
         </h2>
         <Link href={href} className="flex min-h-11 shrink-0 items-center text-sm font-bold text-clay-deep hover:underline">
