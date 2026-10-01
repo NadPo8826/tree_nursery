@@ -1,3 +1,4 @@
+import { saveImage } from "@/lib/uploads";
 import { repo } from "@/lib/db";
 
 /**
@@ -151,8 +152,8 @@ export async function tgAnswerCallback(
 }
 
 /**
- * Downloads a photo the admin sent to the bot and saves it under
- * public/uploads. Returns the public path, or null on failure.
+ * Downloads a photo the admin sent to the bot and saves it via
+ * lib/uploads (served from /media). Returns the public path, or null.
  */
 export async function downloadTelegramPhoto(fileId: string): Promise<string | null> {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -167,14 +168,7 @@ export async function downloadTelegramPhoto(fileId: string): Promise<string | nu
     const res = await fetch(`https://api.telegram.org/file/bot${token}/${filePath}`);
     if (!res.ok) return null;
     const buffer = Buffer.from(await res.arrayBuffer());
-    const ext = filePath.match(/\.(jpe?g|png|webp)$/i)?.[0] ?? ".jpg";
-    const name = `tg-${Date.now()}${ext}`;
-    const { promises: fs } = await import("fs");
-    const path = await import("path");
-    const dir = path.join(process.cwd(), "public", "uploads");
-    await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, name), buffer);
-    return `/uploads/${name}`;
+    return await saveImage(buffer, "tg", 10 * 1024 * 1024);
   } catch (e) {
     console.error("telegram photo download failed:", e);
     return null;

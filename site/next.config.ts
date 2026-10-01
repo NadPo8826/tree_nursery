@@ -70,6 +70,10 @@ const nextConfig: NextConfig = {
   // the page renders but never hydrates (menu, chat, forms all dead).
   // Patterns cover every private range, since the IP changes per network.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
+  // Admin photo uploads go through Server Actions, capped at 1 MB by
+  // default — phone photos are bigger. Matches MAX_IMAGE_BYTES (5 MB) plus
+  // multipart overhead.
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   redirects: async () => oldSiteRedirects,
   headers: async () => [
     { source: "/:path*", headers: securityHeaders },

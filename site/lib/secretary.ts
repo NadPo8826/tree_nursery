@@ -13,6 +13,7 @@ import { AI_MODELS } from "@/lib/ai-models";
 import { tgSendToAdmins } from "@/lib/telegram";
 import { emailFrom, rtlEmailHtml } from "@/lib/notify";
 import { safeCalculate } from "@/lib/calc";
+import { isUploadedPhoto } from "@/lib/uploads";
 import { runGeminiLoop } from "@/lib/gemini";
 import {
   isGatedTool,
@@ -407,7 +408,7 @@ function newTreeFields(input: Record<string, unknown>) {
     heightM: saleType === "unique" ? Number(input.height_m) || 0 : 0,
     trunkDiameterCm: saleType === "unique" ? Number(input.trunk_cm) || 0 : 0,
     ageYears: saleType === "unique" ? Number(input.age_years) || 0 : 0,
-    photos: photoUrl.startsWith("/uploads/") ? [photoUrl] : [],
+    photos: isUploadedPhoto(photoUrl) ? [photoUrl] : [],
   };
 }
 
@@ -495,7 +496,7 @@ const GATED: Record<GatedTool, GatedImpl> = {
       const tree = await findTree(String(input.tree ?? ""));
       if (!tree) return { error: NOT_FOUND_TREE };
       const { photoUrl, replace } = photoTarget(input);
-      if (!photoUrl.startsWith("/uploads/")) {
+      if (!isUploadedPhoto(photoUrl)) {
         return { error: "אין תמונה שמורה — שלח קודם תמונה בצ'אט" };
       }
       return {
@@ -508,7 +509,7 @@ const GATED: Record<GatedTool, GatedImpl> = {
       const tree = await findTree(String(input.tree ?? ""));
       if (!tree) return "העץ כבר לא נמצא בקטלוג — לא שיניתי כלום.";
       const { photoUrl, replace } = photoTarget(input);
-      if (!photoUrl.startsWith("/uploads/")) return "התמונה לא נמצאה — לא שיניתי כלום.";
+      if (!isUploadedPhoto(photoUrl)) return "התמונה לא נמצאה — לא שיניתי כלום.";
       const photos = replace ? [photoUrl, ...tree.photos.slice(1)] : [...tree.photos, photoUrl];
       await repo.upsertTree({ ...tree, photos });
       publishCatalogChange();

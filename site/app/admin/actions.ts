@@ -2,8 +2,6 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { promises as fs } from "fs";
-import path from "path";
 import { randomUUID } from "crypto";
 import { repo } from "@/lib/db";
 import type { LeadStatus, Quote, Settings } from "@/lib/db";
@@ -31,6 +29,7 @@ import {
   verifyTelegramLoginCode,
 } from "@/lib/auth";
 import { adminEntries, findAdminByName, tgSend } from "@/lib/telegram";
+import { MAX_IMAGE_BYTES, saveImage } from "@/lib/uploads";
 
 async function requireAdmin(): Promise<void> {
   if (!(await isAuthenticated())) redirect("/admin/login");
@@ -239,28 +238,16 @@ export async function deleteLeadAction(formData: FormData): Promise<void> {
   }
 }
 
-const ALLOWED_IMAGE_TYPES: Record<string, string> = {
-  "image/jpeg": ".jpg",
-  "image/png": ".png",
-  "image/webp": ".webp",
-};
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-
 export async function uploadTreePhotoAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const slug = String(formData.get("slug") ?? "");
   const file = formData.get("photo");
   const tree = await repo.getTree(slug);
   if (!tree || !(file instanceof File) || file.size === 0) return;
-  const ext = ALLOWED_IMAGE_TYPES[file.type];
-  if (!ext || file.size > MAX_IMAGE_BYTES) return;
+  const url = await saveImage(Buffer.from(await file.arrayBuffer()), slug);
+  if (!url) return;
 
-  const dir = path.join(process.cwd(), "public", "uploads");
-  await fs.mkdir(dir, { recursive: true });
-  const name = `${slug}-${Date.now()}${ext}`;
-  await fs.writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
-
-  tree.photos = [...tree.photos, `/uploads/${name}`];
+  tree.photos = [...tree.photos, url];
   await repo.upsertTree(tree);
   revalidatePath("/", "layout");
 }
@@ -277,13 +264,8 @@ export async function removeTreePhotoAction(formData: FormData): Promise<void> {
 }
 
 async function saveUpload(file: File, prefix: string): Promise<string | null> {
-  const ext = ALLOWED_IMAGE_TYPES[file.type];
-  if (!ext || file.size === 0 || file.size > MAX_IMAGE_BYTES) return null;
-  const dir = path.join(process.cwd(), "public", "uploads");
-  await fs.mkdir(dir, { recursive: true });
-  const name = `${prefix}-${Date.now()}${ext}`;
-  await fs.writeFile(path.join(dir, name), Buffer.from(await file.arrayBuffer()));
-  return `/uploads/${name}`;
+  if (file.size === 0 || file.size > MAX_IMAGE_BYTES) return null;
+  return saveImage(Buffer.from(await file.arrayBuffer()), prefix);
 }
 
 export async function addHeroSlideAction(formData: FormData): Promise<void> {
