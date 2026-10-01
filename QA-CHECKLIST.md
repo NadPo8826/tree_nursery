@@ -34,3 +34,16 @@ Run the app with `npm run dev:all` in `site/`. On a phone on the same Wi-Fi, use
   - −/+ buttons are easy to hit.
   - Typing 2000 caps at 999.
 - [ ] **Catalog headers** read "זן אחד" / "עץ אחד" where there is a single item.
+
+## Catalog v2 · phase 1 — database moved to SQLite (2026-10-01)
+
+- [ ] **Your data is all there.**
+  - Admin → leads: every lead you had, with its items.
+  - Catalog: the same 6 trees, prices and promos as before.
+- [ ] **Admin edits still save.** Change a tree's price in admin → the new price shows on /catalog. Then change it back.
+- [ ] **Bot edits still save.** Ask the bot to change a price → ✅ → the site shows it. Then ask it to change the price back.
+- [ ] **Reminders.**
+  - On a lead alert, tap "⏰ בעוד 3 שעות".
+  - Ask the bot "תזכיר לי מחר בבוקר לחזור לדנה".
+  - Then ask "אילו תזכורות פתוחות יש לי?" — both reminders appear.
+- [ ] **Backup.** After the next morning, `site/.data/backups/` contains a new `nursery-<date>.db`.

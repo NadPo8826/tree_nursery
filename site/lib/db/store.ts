@@ -109,7 +109,7 @@ export interface Settings {
 export interface TelegramState {
   lastDigestDate: string; // YYYY-MM-DD Israel time
   naggedLeadIds: string[];
-  lastBackupDate?: string; // YYYY-MM-DD — nightly file-store backup marker
+  lastBackupDate?: string; // YYYY-MM-DD — nightly database backup marker
   lastWeeklyDate?: string; // YYYY-MM-DD — weekly summary marker
 }
 

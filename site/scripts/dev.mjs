@@ -57,6 +57,14 @@ if (stale.length) {
   stale.forEach(killTree);
 }
 
+// --- one-time data migration (a no-op once nursery.db exists) ----------
+try {
+  execSync("npm run db:migrate", { cwd: root, stdio: "inherit" });
+} catch {
+  console.error("[dev] database migration failed — fix the error above and run again");
+  process.exit(1);
+}
+
 // --- start both, prefixing each output line -----------------------------
 const children = [];
 let shuttingDown = false;

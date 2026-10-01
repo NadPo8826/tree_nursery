@@ -1,29 +1,37 @@
 import { cache } from "react";
 import type { Repo } from "./store";
-import { fileRepo } from "./file-store";
-
-const repoImpl: Repo = fileRepo;
+import { getDb } from "./connection";
+import { createSqliteRepo } from "./sqlite-store";
 
 /**
- * Read methods are wrapped in React cache() so one request renders with one
- * backend round trip per getter (layout + footer + page all call
- * getSettings/getTrees). Mutations stay uncached; each server action runs in
- * its own request, so it never sees a stale in-request memo of its own write.
+ * The SQLite-backed repo, created on first use (so importing this module
+ * never opens the DB — e.g. during build analysis of pages that don't read
+ * data). Read methods are wrapped in React cache() so one request renders
+ * with one read per getter; mutations stay uncached.
  */
-export const repo: Repo = {
-  ...repoImpl,
-  getTrees: cache(repoImpl.getTrees.bind(repoImpl)),
-  getTree: cache(repoImpl.getTree.bind(repoImpl)),
-  getLeads: cache(repoImpl.getLeads.bind(repoImpl)),
-  getSettings: cache(repoImpl.getSettings.bind(repoImpl)),
-  getGuides: cache(repoImpl.getGuides.bind(repoImpl)),
-  getProjects: cache(repoImpl.getProjects.bind(repoImpl)),
-  getMedia: cache(repoImpl.getMedia.bind(repoImpl)),
-  getReminders: cache(repoImpl.getReminders.bind(repoImpl)),
-  getAiFeedback: cache(repoImpl.getAiFeedback.bind(repoImpl)),
-  getClients: cache(repoImpl.getClients.bind(repoImpl)),
-  getQuotes: cache(repoImpl.getQuotes.bind(repoImpl)),
-};
+let impl: Repo | undefined;
+const real = (): Repo => (impl ??= createSqliteRepo(getDb()));
+
+const cachedReads = {
+  getTrees: cache(() => real().getTrees()),
+  getTree: cache((slug: string) => real().getTree(slug)),
+  getLeads: cache(() => real().getLeads()),
+  getSettings: cache(() => real().getSettings()),
+  getGuides: cache(() => real().getGuides()),
+  getProjects: cache(() => real().getProjects()),
+  getMedia: cache(() => real().getMedia()),
+  getReminders: cache(() => real().getReminders()),
+  getAiFeedback: cache(() => real().getAiFeedback()),
+  getClients: cache(() => real().getClients()),
+  getQuotes: cache(() => real().getQuotes()),
+} satisfies Partial<Repo>;
+
+export const repo: Repo = new Proxy({} as Repo, {
+  get(_target, prop: string) {
+    if (prop in cachedReads) return cachedReads[prop as keyof typeof cachedReads];
+    return (...args: unknown[]) => (real()[prop as keyof Repo] as (...a: unknown[]) => unknown)(...args);
+  },
+});
 export type {
   AiFeedback,
   ClientEntry,

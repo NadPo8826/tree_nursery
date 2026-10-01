@@ -1,3 +1,10 @@
+## Data, backups and restore
+
+- All data lives in `DATA_DIR` (default `site/.data`): `nursery.db` (SQLite), `uploads/`, `backups/`.
+- First run after upgrading from the JSON store: `npm run db:migrate` (`npm run dev:all` runs it for you). It is a no-op once `nursery.db` exists; the old `db.json` is moved to `backups/`.
+- A checked backup `backups/nursery-YYYY-MM-DD.db` is written nightly by the cron job; the newest 14 backups are kept.
+- **Restore:** stop the app → copy the chosen `backups/nursery-YYYY-MM-DD.db` over `nursery.db` (delete `nursery.db-wal` and `nursery.db-shm` if present) → start the app.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

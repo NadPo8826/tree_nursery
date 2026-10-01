@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { promises as fs } from "fs";
 import path from "path";
 import { repo } from "@/lib/db";
+import { backupDatabase } from "@/lib/db/backup";
+import { getDb } from "@/lib/db/connection";
+import { dataDir } from "@/lib/db/data-dir";
 import { logTelegram, tgSendToAdmins } from "@/lib/telegram";
 import { isOnSale } from "@/lib/catalog";
 
@@ -226,20 +228,11 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // --- nightly file-store backup (Supabase has its own managed backups) --
-  const usesFileStore = true; // replaced by the SQLite backup in phase 1 task 8
-  if (usesFileStore && state.lastBackupDate !== ilDate) {
+  // --- nightly database backup ------------------------------------------
+  if (state.lastBackupDate !== ilDate) {
     try {
-      const dbPath = path.join(process.cwd(), ".data", "db.json");
-      const backupDir = path.join(process.cwd(), ".data", "backups");
-      await fs.mkdir(backupDir, { recursive: true });
-      await fs.copyFile(dbPath, path.join(backupDir, `db-${ilDate}.json`));
-      // keep the last 14 nightly copies
-      const backups = (await fs.readdir(backupDir)).filter((f) => f.startsWith("db-")).sort();
-      for (const old of backups.slice(0, Math.max(0, backups.length - 14))) {
-        await fs.unlink(path.join(backupDir, old));
-      }
-      logTelegram("cron", `גיבוי יומי של מסד הנתונים נשמר (db-${ilDate}.json)`);
+      const file = backupDatabase(getDb(), dataDir(), ilDate);
+      logTelegram("cron", `גיבוי יומי של מסד הנתונים נשמר (${path.basename(file)})`);
       state.lastBackupDate = ilDate;
       stateChanged = true;
     } catch (e) {
