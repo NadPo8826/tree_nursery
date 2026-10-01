@@ -1,13 +1,13 @@
 import { randomUUID } from "crypto";
 import { israelToday } from "@/lib/catalog";
-import { cleanText, ITEM_SLUG, validateItem } from "@/lib/catalog-validate";
+import { cleanText, hasHiddenChars, ITEM_SLUG, validateItem } from "@/lib/catalog-validate";
 import { isUploadedPhoto } from "@/lib/uploads";
 import type { CatalogItem } from "@/lib/types";
 import { createItemRepo } from "./items";
 import type { Db } from "./sqlite";
 import { createSyncStore, ensureCategoryForName } from "./sqlite-store";
 import type { DbShape, Lead, Reminder } from "./store";
-import { itemFromTree } from "./tree-adapter";
+import { itemFromTree, legacyPromo } from "./tree-adapter";
 
 export const VETERANS_SLUG = "דיירים-ותיקים";
 export const VETERANS_INTRO = "עצים יחידים במינם — כל אחד קיים פעם אחת, עם סיפור משלו, ונמכר אחד־אחד.";
@@ -34,7 +34,7 @@ function repairItem(item: CatalogItem, index: number, report: string[]): Catalog
   ] as const) {
     const raw = String(fixed[field] ?? "");
     const clean = cleanText(raw, { multiline: field === "descriptionHe" || field === "aiNotesHe" });
-    if (clean !== raw.trim()) report.push(`${label}: ${field} נוקה מתווים נסתרים`);
+    if (hasHiddenChars(raw)) report.push(`${label}: ${field} נוקה מתווים נסתרים`);
     fixed[field] = clean.length > max ? clean.slice(0, max) : clean;
     if (clean.length > max) report.push(`${label}: ${field} קוצר ל־${max} תווים`);
   }
@@ -42,6 +42,27 @@ function repairItem(item: CatalogItem, index: number, report: string[]): Catalog
     fixed.nameHe = "ללא שם";
     report.push(`${label}: שם חסר — הוגדר "ללא שם"`);
   }
+  if (!/^[0-9A-Za-z-]{0,12}$/.test(fixed.tagCode)) {
+    report.push(`${label}: מספר עץ לא תקין ("${fixed.tagCode}") — הוסר`);
+    fixed.tagCode = "";
+  }
+  for (const [field, max, name] of [
+    ["heightM", 60, "גובה"],
+    ["trunkDiameterCm", 500, "קוטר גזע"],
+    ["ageYears", 2000, "גיל"],
+    ["rootBallWeightKg", 100_000, "משקל גוש"],
+  ] as const) {
+    const v = fixed[field];
+    if (v !== undefined && !(Number.isFinite(v) && v >= 0 && v <= max)) {
+      report.push(`${label}: ${name} (${v}) מחוץ לטווח — הוסר`);
+      fixed[field] = undefined;
+    }
+  }
+  fixed.options = fixed.options.map((o) => {
+    if (o.price === null || (Number.isInteger(o.price) && o.price >= 1 && o.price <= 5_000_000)) return o;
+    report.push(`${label}: מחיר (${o.price}) מחוץ לטווח — הוסר, יש להזין מחיר בניהול`);
+    return { ...o, price: null };
+  });
   const photos = fixed.photos.filter(isUploadedPhoto);
   if (photos.length !== fixed.photos.length) {
     report.push(`${label}: הוסרו ${fixed.photos.length - photos.length} תמונות שאינן מהאתר`);
@@ -74,38 +95,63 @@ export function importDbShape(db: Db, shape: DbShape, report: string[]): ImportC
     sort: 0,
     system: "veterans",
   });
+  const reportedCategories = new Set<string>();
   shape.trees.forEach((tree, i) => {
+    if (hasHiddenChars(tree.categoryHe) && !reportedCategories.has(tree.categoryHe)) {
+      reportedCategories.add(tree.categoryHe);
+      report.push(`קטגוריה "${cleanText(tree.categoryHe)}" נוקתה מתווים נסתרים`);
+    }
     const categorySlug = ensureCategoryForName(items, tree.categoryHe);
     const draft = repairItem({ ...itemFromTree(tree, undefined, categorySlug, i), rev: 1 }, i, report);
-    const checked = validateItem(draft, today);
-    if (!checked.ok) {
-      report.push(`${draft.slug}: לא יובא — ${checked.errors.join("; ")}`);
-      return;
+    const price = tree.priceMode === "hidden" || !(tree.price > 0) ? null : Math.round(tree.price);
+    const promo = legacyPromo(price, tree.promoPrice);
+    if (promo.kind === "invalid") report.push(`${draft.slug}: מבצע הוסר — ${promo.reason}`);
+    if (promo.kind === "ok" && promo.effective !== tree.promoPrice) {
+      const he = (n: number) => n.toLocaleString("en-US");
+      report.push(`${draft.slug}: מחיר המבצע עוגל מ־${he(tree.promoPrice!)} ל־${he(promo.effective)} (${promo.percent}%)`);
     }
+    const checked = validateItem(draft, today);
+    // every field is repairable above; anything left is a bug — stop, never drop
+    if (!checked.ok) throw new Error(`${draft.slug}: ${checked.errors.join("; ")}`);
     items.insertItem(checked.value);
     counts.items++;
   });
   counts.categories = items.listCategories().length;
 
   for (const raw of shape.leads) {
-    // leads are never dropped: missing ids/dates are filled, text is cleaned
+    // leads are never dropped: missing ids/dates are filled, every text is cleaned
+    const id = raw.id || randomUUID();
+    const clean = (value: unknown, field: string, multiline = false) => {
+      if (hasHiddenChars(value)) report.push(`פנייה ${id}: ${field} נוקה מתווים נסתרים`);
+      return cleanText(value, { multiline });
+    };
     const lead: Lead = {
       ...raw,
-      id: raw.id || randomUUID(),
+      id,
       createdAt: raw.createdAt || new Date(0).toISOString(),
-      name: cleanText(raw.name),
-      phone: cleanText(raw.phone),
-      message: cleanText(raw.message, { multiline: true }),
-      interest: cleanText(raw.interest),
+      name: clean(raw.name, "name"),
+      phone: clean(raw.phone, "phone"),
+      ...(raw.email !== undefined ? { email: clean(raw.email, "email") } : {}),
+      message: clean(raw.message, "message", true),
+      interest: clean(raw.interest, "interest"),
       status: raw.status ?? "new",
-      items: Array.isArray(raw.items) ? raw.items : [],
+      items: (Array.isArray(raw.items) ? raw.items : []).map((item, n) => ({
+        treeSlug: clean(item.treeSlug, `items[${n}].treeSlug`),
+        treeName: clean(item.treeName, `items[${n}].treeName`),
+        qtyRange: clean(item.qtyRange, `items[${n}].qtyRange`),
+      })),
+      ...(raw.quotesSent
+        ? { quotesSent: raw.quotesSent.map((q, n) => ({ ...q, body: clean(q.body, `quotesSent[${n}].body`, true) })) }
+        : {}),
     };
     if (!raw.id || !raw.createdAt) report.push(`פנייה ${lead.id}: הושלם מזהה/תאריך חסר`);
     store.addLead(lead);
     counts.leads++;
   }
   for (const r of shape.reminders as Reminder[]) {
-    store.addReminder({ ...r, id: r.id || randomUUID() });
+    const id = r.id || randomUUID();
+    if (hasHiddenChars(r.noteHe)) report.push(`תזכורת ${id}: הטקסט נוקה מתווים נסתרים`);
+    store.addReminder({ ...r, id, noteHe: cleanText(r.noteHe, { multiline: true }) });
     counts.reminders++;
   }
   for (const g of shape.guides) {

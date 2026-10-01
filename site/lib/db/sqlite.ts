@@ -43,6 +43,11 @@ export function openDatabase(dir: string, opts: OpenOptions = {}): Db {
   db.pragma("busy_timeout = 5000");
   db.pragma("foreign_keys = ON");
   if (!readonly) {
+    try {
+      fs.chmodSync(path.join(dir, DB_FILE), 0o600); // also files created before the umask existed
+    } catch {
+      /* best effort (Windows ignores POSIX modes) */
+    }
     db.pragma("journal_mode = WAL");
     db.pragma("secure_delete = ON");
     applySchema(db);

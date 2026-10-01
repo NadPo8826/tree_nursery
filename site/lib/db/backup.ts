@@ -17,6 +17,7 @@ export function backupDatabase(db: Db, dir: string, day: string, keep = 14): str
   const target = path.join(backups, `nursery-${day}.db`);
   fs.rmSync(target, { force: true });
   db.prepare("VACUUM INTO ?").run(target);
+  fs.chmodSync(target, 0o600);
   const copy = new Database(target, { readonly: true, fileMustExist: true });
   try {
     const check = copy.pragma("quick_check", { simple: true });

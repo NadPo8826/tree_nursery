@@ -33,7 +33,11 @@ export function ensureCategoryForName(items: ItemRepo, name: string): string {
   if (found) return found.slug;
   const base = toCategorySlug(clean);
   let slug = base;
-  for (let n = 2; items.getCategory(slug); n++) slug = `${base}-${n}`;
+  // the "-n" suffix must keep the slug within the 50-character limit
+  for (let n = 2; items.getCategory(slug); n++) {
+    const suffix = `-${n}`;
+    slug = `${base.slice(0, 50 - suffix.length).replace(/-$/, "")}${suffix}`;
+  }
   const sort = Math.max(0, ...categories.map((c) => c.sort)) + 1;
   items.upsertCategory({ slug, nameHe: clean, kind: "tree", introHe: "", sort });
   return slug;

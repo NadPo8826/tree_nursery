@@ -36,6 +36,28 @@ export function treeFromItem(item: CatalogItem, categoryName: string, today: str
   };
 }
 
+export type LegacyPromo =
+  | { kind: "none" }
+  | { kind: "ok"; percent: number; effective: number }
+  | { kind: "invalid"; reason: string };
+
+/**
+ * A legacy "promo price" as the percent model stores and shows it — one rule
+ * for the bot, the old admin form and the migration, so none of them can
+ * silently drop or change what the owner asked for.
+ */
+export function legacyPromo(price: number | null, promoPrice: number | undefined): LegacyPromo {
+  if (price === null || typeof promoPrice !== "number" || !(promoPrice > 0)) return { kind: "none" };
+  if (promoPrice >= price) return { kind: "invalid", reason: "מחיר המבצע חייב להיות נמוך מהמחיר הרגיל" };
+  const percent = Math.round((1 - promoPrice / price) * 100);
+  if (percent < 1 || percent > 70) {
+    return { kind: "invalid", reason: `זו הנחה של ${percent}% — מבצע אפשרי בין 1% ל־70%` };
+  }
+  // no end date → active on any day
+  const effective = effectivePrice({ price }, { promo: { percent } }, "") ?? price;
+  return { kind: "ok", percent, effective };
+}
+
 /** Applies a legacy Tree (old admin form / bot) onto the item it came from. */
 export function itemFromTree(
   tree: Tree,
@@ -48,13 +70,11 @@ export function itemFromTree(
     existing && existing.options.length > 0
       ? existing.options.map((o, i) => (i === 0 ? { ...o, price } : o))
       : [{ id: "main", labelHe: "", specHe: "", price, sort: 0 }];
-  let promo: Promo | undefined;
-  if (price !== null && typeof tree.promoPrice === "number" && tree.promoPrice > 0 && tree.promoPrice < price) {
-    const percent = Math.round((1 - tree.promoPrice / price) * 100);
-    if (percent >= 1 && percent <= 70) {
-      promo = { percent, ...(existing?.promo?.endsOn ? { endsOn: existing.promo.endsOn } : {}) };
-    }
-  }
+  const requested = legacyPromo(price, tree.promoPrice);
+  const promo: Promo | undefined =
+    requested.kind === "ok"
+      ? { percent: requested.percent, ...(existing?.promo?.endsOn ? { endsOn: existing.promo.endsOn } : {}) }
+      : undefined;
   const unique = tree.saleType === "unique";
   const availability: Availability =
     tree.availability === "sold"

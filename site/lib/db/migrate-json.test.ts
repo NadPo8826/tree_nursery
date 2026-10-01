@@ -96,3 +96,56 @@ describe("migrateJsonFile", () => {
     expect(migrateJsonFile(dir).status).toBe("already-migrated");
   });
 });
+
+describe("migration repairs and reports instead of dropping", () => {
+  it("repairs out-of-range fields, keeps every tree, reports precisely and saves the report", () => {
+    const dir = t.dir();
+    const longCategory = "קטגוריה ארוכה מאוד מאוד מאוד מאוד מאוד מאוד שם";
+    writeJson(dir, {
+      trees: [
+        { ...fixture.trees[0], slug: "a1", code: "214/1", heightM: 450, price: 6_000_000, promoPrice: undefined, categoryHe: longCategory },
+        { ...fixture.trees[0], slug: "a2", code: "215", categoryHe: longCategory.replace("ארוכה", "ארוכה‮") },
+        { ...fixture.trees[1], slug: "p1", nameHe: "כליל", price: 3900, promoPrice: 500 },
+        { ...fixture.trees[1], slug: "p2", nameHe: "כליל", price: 3500, promoPrice: 2990, photos: [] },
+      ],
+      leads: [{ ...fixture.leads[0], name: "נ‮דב", items: [{ treeSlug: "x", treeName: "רימ‮ון", qtyRange: "1" }] }],
+    });
+    const result = migrateJsonFile(dir);
+    expect(result.counts?.items).toBe(4);
+    const report = result.report.join("\n");
+    expect(report).toMatch(/a1: מספר עץ לא תקין/);
+    expect(report).toMatch(/a1: גובה .*הוסר/);
+    expect(report).toMatch(/a1: מחיר .*הוסר/);
+    expect(report).toMatch(/p1: מבצע הוסר/);
+    expect(report).toMatch(/p2: מחיר המבצע עוגל מ־2,990 ל־2,980/);
+    expect(report).toMatch(/פנייה l1: name נוקה מתווים נסתרים/);
+    expect(report).toMatch(/פנייה l1: items\[0\]\.treeName נוקה מתווים נסתרים/);
+    expect(report).toMatch(/קטגוריה .* נוקתה מתווים נסתרים/);
+    expect(report).not.toMatch(/a2: nameHe/); // clean text is not reported
+
+    const db = t.track(openDatabase(dir, { mustExist: true }));
+    const items = createItemRepo(db);
+    expect(items.getItem("a1")).toMatchObject({ tagCode: "", heightM: undefined });
+    expect(items.getItem("a1")!.options[0].price).toBeNull();
+    expect(items.listCategories().every((c) => c.slug.length <= 50)).toBe(true);
+    const lead = createSyncStore(db).getLeads()[0];
+    expect(lead.name).toBe("נדב");
+    expect(lead.items[0].treeName).toBe("רימון");
+
+    const files = fs.readdirSync(path.join(dir, "backups"));
+    const reportFile = files.find((f) => f.startsWith("migration-report-"));
+    expect(reportFile).toBeDefined();
+    expect(fs.readFileSync(path.join(dir, "backups", reportFile!), "utf8")).toMatch(/p1: מבצע הוסר/);
+  });
+
+  it.skipIf(process.platform === "win32")("creates the DB, backups dir and moved db.json readable by the owner only", () => {
+    const dir = t.dir();
+    writeJson(dir, fixture);
+    migrateJsonFile(dir);
+    const mode = (p: string) => fs.statSync(path.join(dir, p)).mode & 0o077;
+    expect(mode("nursery.db")).toBe(0);
+    expect(mode("backups")).toBe(0);
+    const moved = fs.readdirSync(path.join(dir, "backups")).find((f) => f.startsWith("db.json.migrated-"))!;
+    expect(mode(path.join("backups", moved))).toBe(0);
+  });
+});

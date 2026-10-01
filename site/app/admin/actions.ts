@@ -30,6 +30,7 @@ import {
 } from "@/lib/auth";
 import { adminEntries, findAdminByName, tgSend } from "@/lib/telegram";
 import { MAX_IMAGE_BYTES, saveImage } from "@/lib/uploads";
+import { legacyPromo } from "@/lib/db/tree-adapter";
 
 async function requireAdmin(): Promise<void> {
   if (!(await isAuthenticated())) redirect("/admin/login");
@@ -187,9 +188,8 @@ export async function saveTreeAction(formData: FormData): Promise<void> {
       ).trim() || undefined,
     price: num(formData, "price", existing?.price ?? 0),
     promoPrice: num(formData, "promoPrice", existing?.promoPrice ?? 0) || undefined,
-    priceMode: (formData.get("priceMode") ??
-      existing?.priceMode ??
-      "from") as Tree["priceMode"],
+    // per-tree price hiding is gone (catalog v2): a hidden price would be erased
+    priceMode: "from",
     saleType,
     // veterans use a shown/hidden checkbox; stock uses the במלאי/אזל select
     availability: formData.has("displayed")
@@ -204,6 +204,9 @@ export async function saveTreeAction(formData: FormData): Promise<void> {
     photos: existing?.photos ?? [],
   };
   if (!tree.nameHe) return;
+  // same promo rule as the bot and the store: a promo outside 1–70% is refused
+  // rather than silently dropped (phase 4's editor shows the reason inline)
+  if (legacyPromo(tree.price > 0 ? tree.price : null, tree.promoPrice).kind === "invalid") return;
 
   // The tag number is identity, not homework: auto-assign the next free one.
   if (!tree.code) {

@@ -14,6 +14,7 @@ import { tgSendToAdmins } from "@/lib/telegram";
 import { emailFrom, rtlEmailHtml } from "@/lib/notify";
 import { safeCalculate } from "@/lib/calc";
 import { isUploadedPhoto } from "@/lib/uploads";
+import { legacyPromo } from "@/lib/db/tree-adapter";
 import { runGeminiLoop } from "@/lib/gemini";
 import {
   isGatedTool,
@@ -368,7 +369,10 @@ function shekel(n: number): string {
 }
 
 /** The update_tree diff, computed the same way for the preview and the apply. */
-function treeUpdate(tree: Tree, input: Record<string, unknown>): { next: Tree; changes: string[] } {
+function treeUpdate(
+  tree: Tree,
+  input: Record<string, unknown>,
+): { next: Tree; changes: string[]; error?: string } {
   const changes: string[] = [];
   const next: Tree = { ...tree };
   if (typeof input.price === "number" && input.price > 0) {
@@ -380,8 +384,15 @@ function treeUpdate(tree: Tree, input: Record<string, unknown>): { next: Tree; c
       if (next.promoPrice) changes.push("המבצע בוטל");
       next.promoPrice = undefined;
     } else {
-      changes.push(`מחיר מבצע: ${shekel(input.promo_price)}`);
-      next.promoPrice = input.promo_price;
+      // the store keeps a percent; preview exactly the price the site will show
+      const promo = legacyPromo(next.priceMode === "hidden" ? null : next.price, input.promo_price);
+      if (promo.kind !== "ok") {
+        const error = promo.kind === "invalid" ? promo.reason : "לעץ אין מחיר — אי אפשר להגדיר מבצע";
+        return { next, changes, error };
+      }
+      const rounded = promo.effective !== input.promo_price ? ` (עוגל מ־${shekel(input.promo_price)})` : "";
+      changes.push(`מחיר מבצע: ${shekel(promo.effective)}${rounded} — ${promo.percent}% הנחה במקום ${shekel(next.price)}`);
+      next.promoPrice = promo.effective;
     }
   }
   if (input.availability === "available" || input.availability === "sold") {
@@ -439,14 +450,16 @@ const GATED: Record<GatedTool, GatedImpl> = {
     async plan(input) {
       const tree = await findTree(String(input.tree ?? ""));
       if (!tree) return { error: NOT_FOUND_TREE };
-      const { changes } = treeUpdate(tree, input);
+      const { changes, error } = treeUpdate(tree, input);
+      if (error) return { error };
       if (changes.length === 0) return { error: "לא צוין שום שינוי" };
       return { summaryHe: `עדכון "${tree.nameHe}":\n${changes.map((c) => `• ${c}`).join("\n")}` };
     },
     async apply(input) {
       const tree = await findTree(String(input.tree ?? ""));
       if (!tree) return "העץ כבר לא נמצא בקטלוג — לא שיניתי כלום.";
-      const { next, changes } = treeUpdate(tree, input);
+      const { next, changes, error } = treeUpdate(tree, input);
+      if (error) return `❌ ${error} — לא שיניתי כלום.`;
       if (changes.length === 0) return "אין מה לשנות — הערכים כבר מעודכנים.";
       await repo.upsertTree(next);
       publishCatalogChange();

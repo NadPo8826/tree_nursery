@@ -96,13 +96,6 @@ export default async function AdminTreesPage() {
                 <input name="price" type="number" defaultValue={tree.price} className="admin-input" />
               </label>
               <label className="block text-xs text-ink-muted">
-                הצגת מחיר לעץ זה
-                <select name="priceMode" defaultValue={tree.priceMode} className="admin-input">
-                  <option value="from">מוצג — "החל מ־"</option>
-                  <option value="hidden">מוסתר — "למחיר צרו קשר"</option>
-                </select>
-              </label>
-              <label className="block text-xs text-ink-muted">
                 מחיר מבצע (רשות — מציג את העץ בעמוד המבצעים)
                 <input
                   name="promoPrice"

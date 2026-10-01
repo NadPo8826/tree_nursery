@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemFromTree, treeFromItem } from "@/lib/db/tree-adapter";
+import { itemFromTree, legacyPromo, treeFromItem } from "@/lib/db/tree-adapter";
 import { makeItem } from "@/lib/testing/fixtures";
 import type { Tree } from "@/lib/types";
 
@@ -88,5 +88,21 @@ describe("tree adapter", () => {
   it("does not show an expired promo", () => {
     const item = makeItem({ promo: { percent: 10, endsOn: "2026-10-01" } });
     expect(treeFromItem(item, "", TODAY).promoPrice).toBeUndefined();
+  });
+});
+
+describe("legacyPromo (shared by the bot, the old admin and the migration)", () => {
+  it("states the percent and the price the site will really show", () => {
+    expect(legacyPromo(3900, 3200)).toEqual({ kind: "ok", percent: 18, effective: 3200 });
+    expect(legacyPromo(3500, 2990)).toEqual({ kind: "ok", percent: 15, effective: 2980 });
+  });
+  it("refuses what the percent model cannot hold instead of silently dropping it", () => {
+    expect(legacyPromo(3900, 500).kind).toBe("invalid");
+    expect(legacyPromo(1000, 999).kind).toBe("invalid");
+    expect(legacyPromo(3900, 3900).kind).toBe("invalid");
+  });
+  it("is none when there is no promo or no price", () => {
+    expect(legacyPromo(3900, undefined)).toEqual({ kind: "none" });
+    expect(legacyPromo(null, 3200)).toEqual({ kind: "none" });
   });
 });
