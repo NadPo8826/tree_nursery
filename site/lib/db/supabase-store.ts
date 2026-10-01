@@ -16,6 +16,7 @@ import type {
   TelegramState,
 } from "./store";
 import { defaultMedia, emptyAiPrompts } from "./store";
+import { mergePageviews } from "@/lib/track-paths";
 
 /**
  * Supabase backend — activates when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
@@ -232,14 +233,10 @@ export const supabaseRepo: Repo = {
       .upsert({ key: "telegram_state", value: state });
     if (error) throw error;
   },
-  async trackPageview(day, path, visitorHash) {
+  async trackPageviews(batch) {
     const current = await supabaseRepo.getAnalytics();
-    const entry = current[day] ?? { paths: {}, visitors: [] };
-    entry.paths[path] = (entry.paths[path] ?? 0) + 1;
-    if (!entry.visitors.includes(visitorHash) && entry.visitors.length < 5000) {
-      entry.visitors.push(visitorHash);
-    }
-    const next: Analytics = { ...current, [day]: entry };
+    const entry = mergePageviews(current[batch.day] ?? { paths: {}, visitors: [] }, batch);
+    const next: Analytics = { ...current, [batch.day]: entry };
     const days = Object.keys(next).sort();
     for (const old of days.slice(0, Math.max(0, days.length - 90))) {
       delete next[old];

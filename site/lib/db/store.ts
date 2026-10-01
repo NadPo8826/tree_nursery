@@ -1,4 +1,5 @@
-﻿import type { Guide, Project, Tree } from "@/lib/types";
+﻿import type { PageviewBatch } from "@/lib/track-paths";
+import type { Guide, Project, Tree } from "@/lib/types";
 
 /** Lead captured from any channel (form / RFQ / AI chat). */
 export type LeadStatus = "new" | "contacted" | "visited" | "planted";
@@ -262,7 +263,8 @@ export interface Repo {
   getTelegramLog(): Promise<TelegramLogEntry[]>;
   appendTelegramLog(entry: TelegramLogEntry): Promise<void>;
 
-  trackPageview(day: string, path: string, visitorHash: string): Promise<void>;
+  /** Merges one flush of buffered page views (lib/track-paths.ts) into the day. */
+  trackPageviews(batch: PageviewBatch): Promise<void>;
   getAnalytics(): Promise<Analytics>;
 
   getTelegramConvo(chatId: string): Promise<ConvoTurn[]>;

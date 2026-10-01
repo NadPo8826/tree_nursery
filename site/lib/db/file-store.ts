@@ -15,6 +15,7 @@ import { quotes as seedQuotes } from "@/data/quotes";
 import { guides as seedGuides } from "@/data/guides";
 import { projects as seedProjects } from "@/data/projects";
 import { site } from "@/lib/site";
+import { mergePageviews } from "@/lib/track-paths";
 
 /**
  * Zero-setup local backend: one JSON file under .data/ (gitignored), seeded
@@ -291,13 +292,9 @@ export const fileRepo: Repo = {
   async getTelegramLog() {
     return (await load()).telegramLog;
   },
-  async trackPageview(day, path, visitorHash) {
+  async trackPageviews(batch) {
     await mutate(async (db) => {
-      const entry = (db.analytics[day] ??= { paths: {}, visitors: [] });
-      entry.paths[path] = (entry.paths[path] ?? 0) + 1;
-      if (!entry.visitors.includes(visitorHash) && entry.visitors.length < 5000) {
-        entry.visitors.push(visitorHash);
-      }
+      mergePageviews((db.analytics[batch.day] ??= { paths: {}, visitors: [] }), batch);
       // retention: keep the last 90 days
       const days = Object.keys(db.analytics).sort();
       for (const old of days.slice(0, Math.max(0, days.length - 90))) {
