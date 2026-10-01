@@ -94,3 +94,31 @@ Check each item on your phone first, then on a computer.
   - The ancient olive appears under "עצי זית", with its tag number, age and height.
   - Ask the site's chat about it: the reply never uses the term.
 - [ ] **Old link.** The old site's `/olive-tree` opens the olive-trees category.
+
+## Catalog v2 · phase 4 — the new admin catalog (2026-10-01)
+
+Do these on your phone first, then on a computer. Use a test item, or change something and change it back.
+
+- [ ] **Admin menu.** /admin shows six areas: ראשי · קטלוג · פניות · תוכן ומדיה · עוזר ומזכיר · הגדרות.
+  - On the phone they open from the ☰ button.
+  - "תוכן ומדיה" and "עוזר ומזכיר" lead to their pages.
+  - The site's own header, footer and chat no longer appear inside admin.
+- [ ] **Catalog list** (ניהול → קטלוג).
+  - Tap ☆ on an item: it turns ★ and appears in "מבצעים חמים" on the site. Tap again to undo.
+  - Tap "במלאי": it becomes "אזל" and the site shows "אזל". Tap again to undo.
+- [ ] **"דורש תשומת לב"** lists items missing a photo or a price, promos ending within 3 days, and items whose category has no intro.
+- [ ] **Edit an item.** Open one, change the description, add a size with a price, and save.
+  - The toast says "הפריט נשמר".
+  - The site shows the new size on the item page.
+- [ ] **Promo in the editor.** Turn on "מבצע", type 15 and pick an end date.
+  - The preview shows each size's new price.
+  - Save, and the site shows the sale until that date.
+- [ ] **Photos from the phone.** In the editor, tap "+ תמונה" and take a photo. Move it to be the main one (→), save, and check the catalog card.
+- [ ] **Two places at once.** Open the same item on the phone and on the computer. Save on one, then save on the other.
+  - The second save says "השתנה בינתיים — טענו את הדף מחדש".
+  - Nothing you typed disappears from the screen.
+- [ ] **New item.** "+ פריט חדש", fill name, category and a price, then save. It appears on the site.
+  - Try a product too: first add a "מוצרים" category in the categories tab.
+- [ ] **Categories tab.** Write an intro for each category (it appears at the top of the category page). Move a category with ▲▼: the catalog shelves follow.
+- [ ] **Promos tab.** Change a promo's percent or end date, remove one, and add a new one from the list.
+- [ ] **Delete.** Deleting an item or an empty category asks "למחוק סופית?" first.
