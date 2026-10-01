@@ -3,8 +3,20 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
+ * Chevrons are drawn as SVG on purpose: the text glyphs ‹ › are mirrored
+ * by the browser inside RTL text and would point the wrong way.
+ */
+function Chevron({ points }: { points: "left" | "right" }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={points === "left" ? "M15 6l-6 6 6 6" : "M9 6l6 6-6 6"} />
+    </svg>
+  );
+}
+
+/**
  * A horizontally scrolling, snapping row of cards: swipe on phones, wheel /
- * keyboard (the row is focusable) / ‹ › buttons from md up — shown only
+ * keyboard (the row is focusable) / arrow buttons from md up — shown only
  * while there is more to scroll in that direction. Bleeds to the screen
  * edges on phones so the next card peeks in.
  */
@@ -49,12 +61,12 @@ export function ShelfRow({ label, children, dark = false }: { label: string; chi
       </div>
       {more.back && (
         <button type="button" aria-label="הקודמים" onClick={() => scroll(false)} className={`${arrow} -start-5 md:grid`}>
-          <span aria-hidden>›</span>
+          <Chevron points="right" />
         </button>
       )}
       {more.forward && (
         <button type="button" aria-label="הבאים" onClick={() => scroll(true)} className={`${arrow} -end-5 md:grid`}>
-          <span aria-hidden>‹</span>
+          <Chevron points="left" />
         </button>
       )}
     </div>
