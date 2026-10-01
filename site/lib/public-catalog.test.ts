@@ -1,0 +1,108 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildPublicCatalog,
+  catalogHref,
+  catalogShelves,
+  categoryMembers,
+  filterItems,
+  parseCatalogQuery,
+  toPublicItem,
+} from "@/lib/public-catalog";
+import { makeCategory, makeItem } from "@/lib/testing/fixtures";
+
+const today = "2026-10-01";
+const ctx = { showPrices: true, today, categoryName: "צל ונוי" };
+const cats = [
+  makeCategory({ slug: "דיירים-ותיקים", nameHe: "דיירים ותיקים", system: "veterans", sort: 0 }),
+  makeCategory({ slug: "צל-ונוי", nameHe: "צל ונוי", sort: 1 }),
+  makeCategory({ slug: "השקיה", nameHe: "השקיה", kind: "product", sort: 2 }),
+  makeCategory({ slug: "ריקה", nameHe: "ריקה", sort: 3 }),
+];
+const oak = makeItem({ slug: "oak", nameHe: "אלון מצוי", speciesLatin: "Quercus calliprinos", promo: { percent: 10, endsOn: "2026-10-31" } });
+const olive = makeItem({ slug: "olive", nameHe: "זית עתיק", unique: true, starred: true });
+const drip = makeItem({ slug: "drip", kind: "product", categorySlug: "השקיה", nameHe: "ערכת טפטוף" });
+const secret = makeItem({ slug: "secret", nameHe: "סוד", availability: "hidden" });
+const all = [oak, olive, drip, secret];
+
+describe("toPublicItem", () => {
+  it("never exposes hidden items, AI notes or the revision", () => {
+    expect(toPublicItem(secret, ctx)).toBeNull();
+    const pub = toPublicItem({ ...oak, aiNotesHe: "פנימי" }, ctx)!;
+    expect(JSON.stringify(pub)).not.toContain("פנימי");
+    expect(pub).not.toHaveProperty("rev");
+    expect(pub).not.toHaveProperty("aiNotesHe");
+  });
+  it("applies an active promo and shows the original as 'was'", () => {
+    const pub = toPublicItem(oak, ctx)!;
+    expect(pub.options[0]).toMatchObject({ price: 3780, was: 4200 });
+    expect(pub.promo).toEqual({ percent: 10, endsOn: "2026-10-31" });
+    expect(pub.priceFrom).toEqual({ min: 3780, max: 3780 });
+    expect(pub.href).toBe("/tree/oak");
+  });
+  it("drops an expired promo", () => {
+    const pub = toPublicItem(oak, { ...ctx, today: "2026-11-01" })!;
+    expect(pub.promo).toBeNull();
+    expect(pub.options[0]).toMatchObject({ price: 4200, was: null });
+  });
+  it("hides every price when showPrices is off", () => {
+    const pub = toPublicItem(oak, { ...ctx, showPrices: false })!;
+    expect(pub.options[0]).toMatchObject({ price: null, was: null });
+    expect(pub.priceFrom).toBeNull();
+    expect(pub.promo).toEqual({ percent: 10, endsOn: "2026-10-31" }); // badge only
+  });
+  it("products link to /product/", () => {
+    expect(toPublicItem(drip, ctx)!.href).toBe("/product/drip");
+  });
+});
+
+describe("buildPublicCatalog", () => {
+  const catalog = buildPublicCatalog(all, cats, { showPrices: true }, today);
+  it("lists only categories with visible members; veterans count the unique trees", () => {
+    expect(catalog.categories.map((c) => [c.slug, c.count])).toEqual([
+      ["דיירים-ותיקים", 1],
+      ["צל-ונוי", 2],
+      ["השקיה", 1],
+    ]);
+    expect(catalog.items.map((i) => i.slug)).not.toContain("secret");
+  });
+  it("deals = starred and promo items, starred unique first", () => {
+    expect(catalog.deals.map((i) => i.slug)).toEqual(["olive", "oak"]);
+  });
+  it("shelves: veterans first, a unique tree is not repeated on its category shelf", () => {
+    expect(catalogShelves(catalog).map((s) => [s.category.slug, s.items.map((i) => i.slug)])).toEqual([
+      ["דיירים-ותיקים", ["olive"]],
+      ["צל-ונוי", ["oak"]],
+      ["השקיה", ["drip"]],
+    ]);
+  });
+  it("category pages include unique trees in their own category", () => {
+    expect(categoryMembers(catalog, "צל-ונוי").map((i) => i.slug)).toEqual(["oak", "olive"]);
+    expect(categoryMembers(catalog, "דיירים-ותיקים").map((i) => i.slug)).toEqual(["olive"]);
+    expect(categoryMembers(catalog, "אין")).toEqual([]);
+  });
+});
+
+describe("query", () => {
+  it("keeps allowed filters only, and plain text ≤ 60", () => {
+    const rlo = String.fromCharCode(0x202e); // right-to-left override
+    expect(parseCatalogQuery({ f: ["sale", "evil"], q: `  אלון${rlo} ` })).toEqual({ q: "אלון", filters: ["sale"] });
+    expect(parseCatalogQuery({ f: "star,unique,star" }).filters).toEqual(["star", "unique"]);
+    expect(parseCatalogQuery({ q: "x".repeat(80) }).q).toHaveLength(60);
+    expect(parseCatalogQuery({})).toEqual({ q: "", filters: [] });
+  });
+  it("filters combine with AND and search name, Latin name and category", () => {
+    const catalog = buildPublicCatalog(all, cats, { showPrices: true }, today);
+    const run = (sp: Record<string, string>) => filterItems(catalog.items, parseCatalogQuery(sp)).map((i) => i.slug);
+    expect(run({ f: "sale" })).toEqual(["oak"]);
+    expect(run({ f: "star,unique" })).toEqual(["olive"]);
+    expect(run({ f: "sale,star" })).toEqual([]);
+    expect(run({ q: "quercus" })).toEqual(["oak"]);
+    expect(run({ q: "השקיה" })).toEqual(["drip"]);
+  });
+  it("builds stable filter links", () => {
+    expect(catalogHref("/catalog", { q: "אלון", filters: ["star", "sale"] })).toBe(
+      `/catalog?f=star%2Csale&q=${encodeURIComponent("אלון")}`,
+    );
+    expect(catalogHref("/catalog", { q: "", filters: [] })).toBe("/catalog");
+  });
+});

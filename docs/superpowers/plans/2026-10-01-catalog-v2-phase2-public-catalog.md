@@ -583,7 +583,7 @@ describe("buildPublicCatalog", () => {
 
 describe("query", () => {
   it("keeps allowed filters only, and plain text ≤ 60", () => {
-    expect(parseCatalogQuery({ f: ["sale", "evil"], q: "  אלון‮ " })).toEqual({ q: "אלון", filters: ["sale"] });
+    expect(parseCatalogQuery({ f: ["sale", "evil"], q: "  אלון\u202E " })).toEqual({ q: "אלון", filters: ["sale"] });
     expect(parseCatalogQuery({ f: "star,unique,star" }).filters).toEqual(["star", "unique"]);
     expect(parseCatalogQuery({ q: "x".repeat(80) }).q).toHaveLength(60);
     expect(parseCatalogQuery({})).toEqual({ q: "", filters: [] });
