@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { randomBytes } from "crypto";
+import { dataDir } from "@/lib/db/data-dir";
 
 /**
  * Photo uploads (admin panel + Telegram). New files live next to the data,
@@ -9,7 +10,12 @@ import { randomBytes } from "crypto";
  * served by app/media/[file]/route.ts. Legacy/demo files under
  * public/uploads keep working as plain static files.
  */
-export const UPLOADS_DIR = path.join(process.cwd(), ".data", "uploads");
+
+/** Uploads live under the data dir (DATA_DIR or ./.data). */
+export function uploadsDir(): string {
+  return path.join(dataDir(), "uploads");
+}
+
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 const CONTENT_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" } as const;
@@ -29,7 +35,7 @@ const MEDIA_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(jpg|png|webp)$/;
 
 /** Absolute path of a served upload, or null for any non-generated name. */
 export function mediaFilePath(name: string): string | null {
-  return MEDIA_NAME.test(name) ? path.join(UPLOADS_DIR, name) : null;
+  return MEDIA_NAME.test(name) ? path.join(uploadsDir(), name) : null;
 }
 
 export function mediaContentType(name: string): string {
@@ -57,8 +63,8 @@ export async function saveImage(
   const ext = sniffImage(buf);
   if (!ext) return null;
   const name = `${safeUploadPrefix(label)}-${Date.now()}-${randomBytes(3).toString("hex")}.${ext}`;
-  await fs.mkdir(UPLOADS_DIR, { recursive: true });
-  await fs.writeFile(path.join(UPLOADS_DIR, name), buf);
+  await fs.mkdir(uploadsDir(), { recursive: true });
+  await fs.writeFile(path.join(uploadsDir(), name), buf);
   return `/media/${name}`;
 }
 
