@@ -54,16 +54,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
-  const s = await repo.getSettings();
-  const limitMsg = limited(ip, {
-    daily: s.aiDailyLimit || 400,
-    ipDaily: s.aiIpDailyLimit || 60,
-    ipMinute: s.aiIpMinuteLimit || 8,
-  });
-  if (limitMsg) return NextResponse.json({ reply: limitMsg, limited: true });
-
   let body: { messages?: unknown; sourcePage?: unknown };
   try {
     body = await req.json();
@@ -90,6 +80,18 @@ export async function POST(req: NextRequest) {
   if (history.length === 0 || history[history.length - 1].role !== "user") {
     return NextResponse.json({ error: "בקשה לא תקינה" }, { status: 400 });
   }
+
+  // counted only for well-formed requests: junk posts must not be able to
+  // burn the shared daily allowance and switch the assistant off for everyone
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const s = await repo.getSettings();
+  const limitMsg = limited(ip, {
+    daily: s.aiDailyLimit || 400,
+    ipDaily: s.aiIpDailyLimit || 60,
+    ipMinute: s.aiIpMinuteLimit || 8,
+  });
+  if (limitMsg) return NextResponse.json({ reply: limitMsg, limited: true });
 
   // Server-Sent Events: the reply streams token-by-token, so the visitor
   // sees text within ~a second instead of waiting for the full answer.
