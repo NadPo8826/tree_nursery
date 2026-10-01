@@ -5,6 +5,7 @@ import type { Tree } from "@/lib/types";
 import { whatsappLink } from "@/lib/site";
 import { TreeCard } from "@/components/TreeCard";
 import { LeadForm } from "@/components/LeadForm";
+import { QuantityInput } from "@/components/QuantityInput";
 
 interface RfqItem {
   slug: string;
@@ -132,26 +133,18 @@ export function CatalogExplorer({
             עץ אחד ויחיד — נמכר כמו שהוא
           </span>
         ) : (
-          <label className="flex items-center gap-2 text-xs text-ink-muted">
-            כמות
-            <input
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={999}
-              value={qty[tree.slug] ?? 1}
-              onChange={(e) => {
-                const value = Math.max(1, Math.min(999, Number(e.target.value) || 1));
-                setQty((p) => ({ ...p, [tree.slug]: value }));
-                setRfq((prev) =>
-                  prev.map((item) =>
-                    item.slug === tree.slug ? { ...item, qty: value } : item,
-                  ),
-                );
-              }}
-              className="w-16 rounded-full border-[1.5px] border-line-warm bg-card px-3 py-1.5 text-center text-xs tabular-nums"
-            />
-          </label>
+          <QuantityInput
+            label={`כמות — ${tree.nameHe}`}
+            value={qty[tree.slug] ?? 1}
+            onChange={(value) => {
+              setQty((p) => ({ ...p, [tree.slug]: value }));
+              setRfq((prev) =>
+                prev.map((item) =>
+                  item.slug === tree.slug ? { ...item, qty: value } : item,
+                ),
+              );
+            }}
+          />
         )}
         <button
           onClick={() => toggleRfq(tree)}
