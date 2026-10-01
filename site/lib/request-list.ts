@@ -1,4 +1,4 @@
-import { ITEM_SLUG } from "@/lib/catalog-validate";
+import { ITEM_SLUG } from "@/lib/slugs";
 
 /**
  * The visitor's "רשימת הצעת מחיר", as kept in localStorage: ids and
