@@ -51,3 +51,32 @@ Run the app with `npm run dev:all` in `site/`. On a phone on the same Wi-Fi, use
   - Expect: the preview shows the price the site will display (rounded to ₪10) and the percent.
   - Ask for something like "מבצע על הכליל ב־500 ש״ח" (87% off). Expect a refusal ("מבצע אפשרי בין 1% ל־70%"), with no approval buttons.
 - [ ] **No "hidden price" option.** In admin → catalog, a tree's form no longer offers "מוסתר — למחיר צרו קשר". The price stays as typed.
+
+## Catalog v2 · phase 2 — the new store catalog (2026-10-01)
+
+Check each item on your phone first, then on a computer.
+
+- [ ] **Catalog opens like a store** (/catalog).
+  - The dark "מבצעים חמים" band sits at the top. Below it is one row per category, with "דיירים ותיקים" first.
+  - Each row swipes sideways and ends with a "כל …" tile.
+  - The page never scrolls sideways as a whole.
+- [ ] **Chips and quick filters.**
+  - Tap a category chip: its page opens, and the chip is highlighted and fully visible.
+  - Tap "במבצע", "★ בחירת המשתלה" or "עץ ייחודי". They combine, and "ניקוי הסינון" resets them.
+- [ ] **Search.** Search "זית" and "אלון": the matching items show in a grid. A nonsense word shows "לא מצאנו התאמה" with a way out.
+- [ ] **Add from a card.** Tap "+" on a card.
+  - The list icon in the header shows the count.
+  - A green "נוסף לרשימה" note appears near the bottom.
+  - The card's "+" turns into "✓".
+- [ ] **Item page** (open any tree). Change the quantity, then tap "+ הוספה לרשימה" in the bottom bar.
+  - The button turns green "✓ נוסף · לרשימה", and the note appears above the bar.
+  - The WhatsApp button opens a message that names the tree.
+- [ ] **The request list.** Open it from the header icon or the bottom bar.
+  - Change a quantity, remove an item, and close it with ✕ or by tapping outside.
+- [ ] **Send a request** with your own phone number.
+  - The list empties and "הבקשה נשלחה ✓" shows.
+  - Your Telegram alert lists the items under "פריטים מהקטלוג (מאומת)", with sizes and prices from the site (not anything typed).
+- [ ] **An old list survives.** A list built before this update still opens, with the same trees.
+- [ ] **Old links.** /sales opens the catalog filtered to sales. An old-site link such as /olive-trees opens the olive category.
+- [ ] **Prices off.** In admin settings, turn off "הצגת מחירים". The catalog, item pages and the list show no prices. The sale badges stay. Then turn it back on.
+- [ ] **Old leads read well.** Admin → leads: leads from before the update still show their trees.
