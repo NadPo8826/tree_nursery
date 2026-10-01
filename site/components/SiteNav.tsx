@@ -43,7 +43,7 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
 
   return (
     <header
-      className={`sticky top-0 z-50 flex flex-nowrap items-center gap-x-4 px-5 md:px-10 transition-all duration-300 ${
+      className={`sticky top-0 z-50 flex flex-nowrap items-center gap-x-2 px-3 sm:gap-x-4 sm:px-5 md:px-10 transition-all duration-300 ${
         overHero ? "-mb-[76px]" : ""
       } ${
         solid
@@ -71,7 +71,7 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
           <img
             src="/logo.png"
             alt={site.name}
-            className="h-11 w-auto drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)] md:h-13"
+            className="h-10 w-auto drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)] sm:h-11 md:h-13"
             onError={() => setHasLogo(false)}
           />
         ) : (

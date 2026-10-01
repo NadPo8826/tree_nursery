@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ChipScroller } from "./ChipScroller";
 import {
   QUICK_FILTERS,
   catalogHref,
@@ -48,8 +49,9 @@ export function FilterChips({
   });
   return (
     <div className="md:flex md:flex-wrap md:items-center md:gap-2">
-      <nav
-        aria-label="קטגוריות"
+      <ChipScroller
+        role="navigation"
+        label="קטגוריות"
         className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pt-2.5 md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
       >
         <Chip href={catalogHref("/catalog", query)} active={active === null}>
@@ -60,11 +62,11 @@ export function FilterChips({
             {c.nameHe}
           </Chip>
         ))}
-      </nav>
+      </ChipScroller>
       <span aria-hidden className="mx-1 mt-2.5 hidden h-6 w-px bg-line-warm md:block" />
-      <div
+      <ChipScroller
         role="group"
-        aria-label="סינון מהיר"
+        label="סינון מהיר"
         className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pt-2.5 md:mx-0 md:overflow-visible md:px-0"
       >
         {QUICK_FILTERS.map((f) => (
@@ -72,7 +74,7 @@ export function FilterChips({
             {f.labelHe}
           </Chip>
         ))}
-      </div>
+      </ChipScroller>
     </div>
   );
 }

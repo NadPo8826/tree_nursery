@@ -1,18 +1,39 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * A horizontally scrolling, snapping row of cards: swipe on phones, wheel /
- * keyboard (the row is focusable) / ‹ › buttons from md up. Bleeds to the
- * screen edges on phones so the next card peeks in.
+ * keyboard (the row is focusable) / ‹ › buttons from md up — shown only
+ * while there is more to scroll in that direction. Bleeds to the screen
+ * edges on phones so the next card peeks in.
  */
 export function ShelfRow({ label, children, dark = false }: { label: string; children: ReactNode; dark?: boolean }) {
   const row = useRef<HTMLDivElement>(null);
-  // RTL: the row starts on the right; negative scroll moves toward its end
-  const scroll = (toEnd: boolean) =>
-    row.current?.scrollBy({ left: (toEnd ? -1 : 1) * row.current.clientWidth * 0.8, behavior: "smooth" });
-  const arrow = `absolute top-[35%] z-10 hidden size-11 place-items-center rounded-full border-[1.5px] shadow-lg md:grid ${
+  const [more, setMore] = useState({ back: false, forward: false });
+
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    // RTL: scrollLeft is 0 at the start (right edge) and goes negative toward the end
+    const measure = () => {
+      const travelled = Math.abs(el.scrollLeft);
+      const room = el.scrollWidth - el.clientWidth;
+      setMore({ back: travelled > 4, forward: room - travelled > 4 });
+    };
+    measure();
+    el.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
+
+  const scroll = (forward: boolean) =>
+    row.current?.scrollBy({ left: (forward ? -1 : 1) * row.current.clientWidth * 0.8, behavior: "smooth" });
+  const arrow = `absolute top-[35%] z-10 hidden size-11 place-items-center rounded-full border-[1.5px] shadow-lg ${
     dark ? "border-white/20 bg-soil-deep text-ink-cream" : "border-line-warm bg-card text-ink"
   }`;
   return (
@@ -26,12 +47,16 @@ export function ShelfRow({ label, children, dark = false }: { label: string; chi
       >
         {children}
       </div>
-      <button type="button" aria-label="הקודמים" onClick={() => scroll(false)} className={`${arrow} -start-5`}>
-        <span aria-hidden>›</span>
-      </button>
-      <button type="button" aria-label="הבאים" onClick={() => scroll(true)} className={`${arrow} -end-5`}>
-        <span aria-hidden>‹</span>
-      </button>
+      {more.back && (
+        <button type="button" aria-label="הקודמים" onClick={() => scroll(false)} className={`${arrow} -start-5 md:grid`}>
+          <span aria-hidden>›</span>
+        </button>
+      )}
+      {more.forward && (
+        <button type="button" aria-label="הבאים" onClick={() => scroll(true)} className={`${arrow} -end-5 md:grid`}>
+          <span aria-hidden>‹</span>
+        </button>
+      )}
     </div>
   );
 }
