@@ -151,3 +151,16 @@ Nothing new to see; this is a quick check that nothing broke.
 - [ ] Admin → קטלוג: edit and save an item.
 - [ ] The weekly Telegram summary names the most-viewed pages by their item names, products included.
   - To get it now: Admin → עוזר ומזכיר → המזכיר בטלגרם, set the weekly summary day to today and the hour to the current hour, save, keep `npm run dev:all` running, and wait a minute.
+
+## Leads list, cart icon, demo catalog (2026-10-02)
+
+- [ ] **Cart icon** in the header (phone and computer): it shows the number of items in the list and opens it.
+- [ ] **Shelf arrows** (computer): "next" on the left points left; "back" on the right points right.
+- [ ] **Demo catalog:** the catalog shows ~10 items per category plus השקיה / מצעים ודשנים / אביזרי שתילה.
+  - To remove all demo items: `npx tsx scripts/demo-catalog.ts remove` (in `site/`).
+- [ ] **Leads (ניהול → פניות):**
+  - One compact row per lead; tap a row for the details, the dial link, quotes sent and delete.
+  - Change a status from the row's selector; a toast confirms.
+  - Mark a lead "לא רלוונטי": it moves to the "ארכיון" tab. Change it back and it returns.
+  - With more than 30 leads in a tab, "הבאות ←" shows the next page.
+- [ ] **Retention:** archived leads lose name, phone, email and text 24 months after they were closed (runs nightly after the backup). Nothing to test now — just know it's on.
