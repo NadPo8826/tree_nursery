@@ -37,11 +37,16 @@ function leadSummary(lead: Lead): string {
   ];
   if (lead.email) lines.push(`מייל: ${lead.email}`);
   if (lead.interest) lines.push(`מתעניין ב: ${lead.interest}`);
-  if (lead.items.length > 0) {
-    lines.push("עצים שנבחרו:");
-    for (const item of lead.items) {
-      lines.push(`- ${formatLeadItem(item)}`);
-    }
+  // catalog-verified items apart from anything the visitor typed
+  const verified = lead.items.filter((i) => !i.legacy);
+  const typed = lead.items.filter((i) => i.legacy);
+  if (verified.length > 0) {
+    lines.push("פריטים מהקטלוג (מאומת):");
+    for (const item of verified) lines.push(`- ${formatLeadItem(item)}`);
+  }
+  if (typed.length > 0) {
+    lines.push("פריטים שנכתבו בטופס:");
+    for (const item of typed) lines.push(`- ${formatLeadItem(item)}`);
   }
   if (lead.message) lines.push(`הודעה: ${lead.message}`);
   if (lead.isPro) lines.push("⚑ ליד מקצועי (B2B)");

@@ -306,11 +306,7 @@ export function CatalogExplorer({
                 interest="בקשת הצעת מחיר לעצים שנבחרו"
                 channel="rfq"
                 messageLabel="הערות (לא חובה) — גישה לשטח, מועד רצוי, או כל דבר שכדאי שנדע"
-                items={rfqTrees.map(({ item, tree }) => ({
-                  treeSlug: tree.slug,
-                  treeName: tree.nameHe,
-                  qtyRange: tree.saleType === "unique" ? "עץ יחיד" : String(item.qty),
-                }))}
+                items={rfqTrees.map(({ item, tree }) => ({ slug: tree.slug, qty: item.qty }))}
                 submitLabel="שליחת הבקשה"
                 onSuccess={() => {
                   setRfq([]);

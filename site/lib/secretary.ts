@@ -624,11 +624,13 @@ async function runTool(
       status: statusHe(lead.status),
       created: ilTime(lead.createdAt),
       channel: lead.channel,
+      // resolved from the catalog by the server at submit time
+      items: lead.items.filter((i) => !i.legacy).map(formatLeadItem),
       customer_written: {
         name: lead.name,
         interest: lead.interest,
         message: lead.message,
-        items: lead.items.map(formatLeadItem),
+        items: lead.items.filter((i) => i.legacy).map(formatLeadItem),
       },
       note: CUSTOMER_TEXT_NOTE,
       isPro: lead.isPro,

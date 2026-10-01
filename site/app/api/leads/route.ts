@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { repo } from "@/lib/db";
-import type { Lead, LeadItem } from "@/lib/db";
+import type { Lead } from "@/lib/db";
 import { leadTopicLabel } from "@/lib/types";
 import { notifyNewLead } from "@/lib/notify";
-import { upgradeLegacyLeadItem } from "@/lib/lead-items";
+import { resolveLeadItems, rfqInterest, safeSourcePage } from "@/lib/lead-items";
+import { israelToday } from "@/lib/catalog";
+import { cleanText } from "@/lib/catalog-validate";
 
 /**
  * Public lead intake — every channel (visit form, RFQ, AI chat) posts here.
@@ -26,8 +28,9 @@ function rateLimited(ip: string): boolean {
 const ISRAELI_PHONE = /^0(?:[23489]|5[0-9]|7[2-9])-?\d{7}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-function str(v: unknown, max: number): string {
-  return typeof v === "string" ? v.trim().slice(0, max) : "";
+/** Customer text: NFC, no control/bidi-override characters, capped. */
+function str(v: unknown, max: number, multiline = false): string {
+  return typeof v === "string" ? cleanText(v, { multiline }).slice(0, max) : "";
 }
 
 export async function POST(req: NextRequest) {
@@ -55,13 +58,12 @@ export async function POST(req: NextRequest) {
   const name = str(body.name, 80);
   const phone = str(body.phone, 20).replace(/\s/g, "");
   const email = str(body.email, 120);
-  const message = str(body.message, 1000);
+  const message = str(body.message, 1000, true);
   const channel = str(body.channel, 20);
   // topic (contact-form dropdown) is server-validated against the known
   // keys; its label becomes the interest text so every downstream surface
   // (admin cards, Telegram alert, email subject) reads the same words
   const topic = leadTopicLabel(str(body.topic, 20)) ? str(body.topic, 20) : "";
-  const interest = topic ? leadTopicLabel(topic)! : str(body.interest, 200);
 
   if (name.length < 2) {
     return NextResponse.json({ error: "נשמח לשם מלא" }, { status: 400 });
@@ -83,18 +85,22 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const rawItems = Array.isArray(body.items) ? body.items.slice(0, 40) : [];
-  // interim (replaced by server-side resolution in the next commit)
-  const items: LeadItem[] = rawItems
-    .map((item) => {
-      const rec = item as Record<string, unknown>;
-      return upgradeLegacyLeadItem({
-        treeSlug: str(rec.treeSlug, 80),
-        treeName: str(rec.treeName, 80),
-        qtyRange: str(rec.qtyRange, 10),
-      });
-    })
-    .filter((item): item is LeadItem => item !== null && Boolean(item.itemSlug && item.itemName));
+  // ids only from the browser — names, sizes and prices come from the DB
+  const items = resolveLeadItems(body.items, await repo.getItems(), israelToday());
+  if (channel === "rfq" && items.length === 0) {
+    return NextResponse.json(
+      { error: "הרשימה ריקה — הוסיפו פריט מהקטלוג" },
+      { status: 400 },
+    );
+  }
+  // RFQ interest is written by the server; the contact form's comes from
+  // its validated topic
+  const interest =
+    channel === "rfq"
+      ? rfqInterest(items)
+      : topic
+        ? leadTopicLabel(topic)!
+        : str(body.interest, 200);
 
   const lead: Lead = {
     id: randomUUID(),
@@ -107,7 +113,7 @@ export async function POST(req: NextRequest) {
     topic: topic || undefined,
     items,
     channel: channel as Lead["channel"],
-    sourcePage: str(body.sourcePage, 200),
+    sourcePage: safeSourcePage(body.sourcePage),
     isPro: Boolean(body.isPro),
     status: "new",
   };

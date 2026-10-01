@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { repo } from "@/lib/db";
 import { runVisitorAssistant, type ChatTurn } from "@/lib/assistant";
+import { safeSourcePage } from "@/lib/lead-items";
 
 /**
  * Public chat endpoint. Defenses against abuse and cost overrun — the
@@ -95,7 +96,7 @@ export async function POST(req: NextRequest) {
 
   // Server-Sent Events: the reply streams token-by-token, so the visitor
   // sees text within ~a second instead of waiting for the full answer.
-  const sourcePage = String(body.sourcePage ?? "/").slice(0, 200);
+  const sourcePage = safeSourcePage(body.sourcePage) || "/";
   const encoder = new TextEncoder();
   const sse = new ReadableStream({
     async start(controller) {

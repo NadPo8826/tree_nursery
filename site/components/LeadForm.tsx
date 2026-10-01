@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { LEAD_TOPICS, type LeadTopicKey } from "@/lib/types";
+import { LEAD_TOPICS, type LeadRequestItem, type LeadTopicKey } from "@/lib/types";
 
 type FormState = "idle" | "sending" | "sent" | "error";
 
@@ -15,12 +15,6 @@ const serverSearch = () => "";
  * on the contact page) posting to /api/leads. Includes a honeypot field;
  * shows inline validation errors from the server.
  */
-export interface LeadFormItem {
-  treeSlug: string;
-  treeName: string;
-  qtyRange: string;
-}
-
 export function LeadForm({
   interest = "",
   topicPicker = false,
@@ -31,7 +25,7 @@ export function LeadForm({
   items = [],
   withEmail,
   messageLabel,
-  treeNames,
+  itemNames,
   onSuccess,
 }: {
   /** Fixed interest text — for flows without the topic dropdown (RFQ, pro). */
@@ -42,13 +36,14 @@ export function LeadForm({
   isPro?: boolean;
   submitLabel?: string;
   channel?: "form" | "rfq";
-  items?: LeadFormItem[];
+  /** Ids only — the server resolves names, sizes and prices. */
+  items?: LeadRequestItem[];
   /** Optional email input — on by default for quote requests, where the quote can arrive by mail. */
   withEmail?: boolean;
   /** Label for the free-text field; override where "מה מעניין אתכם" makes no sense (e.g. RFQ). */
   messageLabel?: string;
-  /** slug → name; lets a tree page link here as ?tree=<slug> and keep the tree on the lead. */
-  treeNames?: Record<string, string>;
+  /** slug → name; lets an item page link here as ?tree=<slug> and keep the item on the lead. */
+  itemNames?: Record<string, string>;
   onSuccess?: () => void;
 }) {
   const showEmail = withEmail ?? channel === "rfq";
@@ -70,15 +65,15 @@ export function LeadForm({
       ? (urlTopic as LeadTopicKey)
       : defaultTopic);
   const linkedTree =
-    urlTree && treeNames && Object.hasOwn(treeNames, urlTree)
-      ? { slug: urlTree, name: treeNames[urlTree] }
+    urlTree && itemNames && Object.hasOwn(itemNames, urlTree)
+      ? { slug: urlTree, name: itemNames[urlTree] }
       : null;
 
   // a request that came from a tree page carries that tree, like the RFQ list
   const sentItems =
     items.length > 0 || !linkedTree
       ? items
-      : [{ treeSlug: linkedTree.slug, treeName: linkedTree.name, qtyRange: "" }];
+      : [{ slug: linkedTree.slug, qty: 1 }];
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -100,7 +95,7 @@ export function LeadForm({
           interest,
           channel,
           items: sentItems,
-          sourcePage: linkedTree ? `/tree/${linkedTree.slug}` : pathname,
+          sourcePage: pathname,
           isPro,
         }),
       });

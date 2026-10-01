@@ -1,6 +1,6 @@
 ﻿import type { PageviewBatch } from "@/lib/track-paths";
 import type { LegacyLeadItem } from "@/lib/lead-items";
-import type { Guide, LeadItem, Project, Tree } from "@/lib/types";
+import type { CatalogItem, Category, Guide, LeadItem, Project, Tree } from "@/lib/types";
 
 /** Lead captured from any channel (form / RFQ / AI chat). */
 export type LeadStatus = "new" | "contacted" | "visited" | "planted";
@@ -221,6 +221,11 @@ export interface Repo {
   getTree(slug: string): Promise<Tree | undefined>;
   upsertTree(tree: Tree): Promise<void>;
   deleteTree(slug: string): Promise<void>;
+
+  /** Catalog v2 reads (writes arrive with the admin catalog, phase 4). */
+  getItems(): Promise<CatalogItem[]>;
+  getItem(slug: string): Promise<CatalogItem | undefined>;
+  getCategories(): Promise<Category[]>;
 
   getLeads(): Promise<Lead[]>;
   addLead(lead: Lead): Promise<void>;

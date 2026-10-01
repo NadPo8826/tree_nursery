@@ -190,6 +190,10 @@ export function createSyncStore(db: Db): SyncStore {
     upsertTree: (tree) => saveTree(tree),
     deleteTree: (slug) => items.deleteItem(slug),
 
+    getItems: () => items.listItems(),
+    getItem: (slug) => items.getItem(slug),
+    getCategories: () => items.listCategories(),
+
     getLeads: () => parse<Lead>(leadsAll.all()),
     addLead: (lead) => void leadInsert.run(lead.id, lead.createdAt, lead.status, JSON.stringify(lead)),
     setLeadStatus: (id, status) => updateLead(id, (l) => ({ ...l, status })),

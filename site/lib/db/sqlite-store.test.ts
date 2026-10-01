@@ -129,3 +129,14 @@ describe("createSqliteRepo", () => {
     expect((await repo.getLeads()).map((l) => l.id)).toEqual(["x"]);
   });
 });
+
+describe("catalog reads", () => {
+  it("lists items and categories in display order", () => {
+    const s = store();
+    s.upsertTree(tree);
+    expect(s.getItems().map((i) => i.slug)).toEqual(["carob"]);
+    expect(s.getItem("carob")?.categorySlug).toBe("צל-ונוי");
+    expect(s.getItem("nope")).toBeUndefined();
+    expect(s.getCategories().map((c) => c.slug)).toContain("צל-ונוי");
+  });
+});

@@ -15,6 +15,9 @@ const real = (): Repo => (impl ??= createSqliteRepo(getDb()));
 const cachedReads = {
   getTrees: cache(() => real().getTrees()),
   getTree: cache((slug: string) => real().getTree(slug)),
+  getItems: cache(() => real().getItems()),
+  getItem: cache((slug: string) => real().getItem(slug)),
+  getCategories: cache(() => real().getCategories()),
   getLeads: cache(() => real().getLeads()),
   getSettings: cache(() => real().getSettings()),
   getGuides: cache(() => real().getGuides()),
