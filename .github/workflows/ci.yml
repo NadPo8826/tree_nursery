@@ -19,6 +19,8 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
+      - name: Unit tests
+        run: npm test
       # `next build` includes the full TypeScript check; a standalone tsc
       # before build would fail — Next's generated types (LayoutProps etc.)
       # only exist in .next/types after a build.

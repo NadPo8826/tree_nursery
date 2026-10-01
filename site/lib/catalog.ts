@@ -40,5 +40,5 @@ export function hasPromo(t: Tree): boolean {
 
 /** On sale AND actually purchasable — the single source for nav/homepage/sales/AI. */
 export function isOnSale(t: Tree): boolean {
-  return hasPromo(t) && (t.saleType !== "unique" || t.availability !== "sold");
+  return hasPromo(t) && t.availability !== "sold";
 }
