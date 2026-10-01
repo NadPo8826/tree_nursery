@@ -109,3 +109,19 @@ describe("renameCategory", () => {
     expect(() => repo.renameCategory("אין", "חדש")).toThrow(NotFoundError);
   });
 });
+
+describe("updateCategory", () => {
+  it("renames and edits in one transaction — a refused kind change leaves the slug untouched", () => {
+    const { repo } = setup();
+    repo.insertItem(draft);
+    expect(() =>
+      repo.updateCategory("צל-ונוי", makeCategory({ slug: "צל-חדש", kind: "product" })),
+    ).toThrow(CategoryInUseError);
+    expect(repo.getCategory("צל-ונוי")).toBeDefined();
+    expect(repo.getCategory("צל-חדש")).toBeUndefined();
+    expect(repo.getItem(draft.slug)?.categorySlug).toBe("צל-ונוי");
+    repo.updateCategory("צל-ונוי", makeCategory({ slug: "צל-חדש", nameHe: "צל חדש", introHe: "פתיח" }));
+    expect(repo.getCategory("צל-חדש")).toMatchObject({ nameHe: "צל חדש", introHe: "פתיח" });
+    expect(repo.getItem(draft.slug)?.categorySlug).toBe("צל-חדש");
+  });
+});

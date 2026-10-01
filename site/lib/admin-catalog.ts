@@ -166,3 +166,17 @@ export function promoPreview(item: Pick<CatalogItem, "options">, percent: number
 export interface ItemSaveState {
   errors: string[];
 }
+
+/**
+ * How the editor opens an item's promo: an ended one (endsOn before today)
+ * starts switched off with a note, so a save neither revives it nor trips
+ * the date field's "not in the past" rule.
+ */
+export function editorPromoState(
+  promo: { percent: number; endsOn?: string } | undefined,
+  today: string,
+): { on: boolean; endedOn: string | null } {
+  if (!promo) return { on: false, endedOn: null };
+  if (promo.endsOn && promo.endsOn < today) return { on: false, endedOn: promo.endsOn };
+  return { on: true, endedOn: null };
+}

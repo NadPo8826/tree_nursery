@@ -35,7 +35,8 @@ export function PhotoManager({
   label,
 }: {
   photos: string[];
-  onChange: (next: string[]) => void;
+  /** Updater form: uploads finish later, so they add to the list as it is then. */
+  onChange: (update: (current: string[]) => string[]) => void;
   label: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -46,24 +47,28 @@ export function PhotoManager({
     if (!files?.length) return;
     setBusy(true);
     setError("");
-    const added: string[] = [];
-    for (const file of [...files].slice(0, MAX_PHOTOS - photos.length)) {
-      const fd = new FormData();
-      fd.set("photo", await downscale(file), file.name.replace(/\.\w+$/, ".jpg"));
-      fd.set("label", label || "item");
-      const res = await uploadItemPhotoAction(fd);
-      if (res.url) added.push(res.url);
-      else setError(res.error ?? "ההעלאה נכשלה");
+    try {
+      for (const file of [...files].slice(0, MAX_PHOTOS - photos.length)) {
+        const fd = new FormData();
+        fd.set("photo", await downscale(file), file.name.replace(/\.\w+$/, ".jpg"));
+        fd.set("label", label || "item");
+        const res = await uploadItemPhotoAction(fd);
+        // each photo joins as soon as it's stored — a later failure doesn't lose it
+        if (res.url) onChange((current) => (current.length < MAX_PHOTOS ? [...current, res.url!] : current));
+        else setError(res.error ?? "ההעלאה נכשלה");
+      }
+    } catch {
+      setError("ההעלאה נכשלה — בדקו את החיבור ונסו שוב");
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = "";
     }
-    onChange([...photos, ...added]);
-    setBusy(false);
-    if (input.current) input.current.value = "";
   }
 
   const move = (i: number) => {
     const next = [...photos];
     [next[i - 1], next[i]] = [next[i], next[i - 1]];
-    onChange(next);
+    onChange(() => next);
   };
 
   return (
@@ -89,7 +94,7 @@ export function PhotoManager({
               </button>
               <button
                 type="button"
-                onClick={() => onChange(photos.filter((p) => p !== url))}
+                onClick={() => onChange((current) => current.filter((p) => p !== url))}
                 aria-label={`הסרת תמונה ${i + 1}`}
                 className="grid size-11 place-items-center rounded-full text-ink-soft hover:bg-sand"
               >

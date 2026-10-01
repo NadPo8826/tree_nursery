@@ -238,6 +238,8 @@ export interface Repo {
   deleteCategory(slug: string): Promise<void>;
   reorderCategories(slugs: string[]): Promise<void>;
   renameCategory(from: string, to: string): Promise<void>;
+  /** Rename + edit atomically (a refused kind change leaves the slug as it was). */
+  updateCategory(from: string, category: Category): Promise<void>;
 
   getLeads(): Promise<Lead[]>;
   addLead(lead: Lead): Promise<void>;

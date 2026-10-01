@@ -159,6 +159,8 @@ export interface ItemRepo {
   reorderCategories(slugs: string[]): void;
   /** New URL segment for a category; its items follow (FK ON UPDATE CASCADE). */
   renameCategory(from: string, to: string): void;
+  /** Rename (when the slug changed) and edit in one transaction — all or nothing. */
+  updateCategory(from: string, category: Category): void;
 }
 
 export function createItemRepo(db: Db): ItemRepo {
@@ -287,6 +289,23 @@ export function createItemRepo(db: Db): ItemRepo {
     }),
     reorderCategories: db.transaction((slugs: string[]) => {
       slugs.forEach((slug, i) => setCategorySort.run(i, slug));
+    }),
+    updateCategory: db.transaction((from: string, c: Category) => {
+      if (from !== c.slug && renameCategoryRow.run(c.slug, from).changes === 0) {
+        throw new NotFoundError(`category ${from}`);
+      }
+      const current = selectCategory.get(c.slug);
+      if (current && current.kind !== c.kind && countInCategory.get(c.slug)!.n > 0) {
+        throw new CategoryInUseError(c.slug); // rolls the rename back too
+      }
+      upsertCategoryRow.run({
+        slug: c.slug,
+        name_he: c.nameHe,
+        kind: c.kind,
+        intro_he: c.introHe,
+        sort: c.sort,
+        system: null,
+      });
     }),
     renameCategory: db.transaction((from: string, to: string) => {
       // a taken target slug fails on the primary key; items follow by cascade

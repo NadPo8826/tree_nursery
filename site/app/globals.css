@@ -23,6 +23,9 @@
   --color-gold-bright: #e8b85a;
   --color-leaf: #4f7a3d;
   --color-leaf-deep: #3e6231; /* leaf as small text: 6.3:1 on cream (leaf itself is 4.49) */
+  --color-clay-ink: #8a4424; /* error text on alert-bg: 5.7:1 */
+  --color-alert-bg: #f6e3d6;
+  --color-ok-bg: #f1efdc;
 
   /* lines */
   --color-line-sand: #dccfa8;

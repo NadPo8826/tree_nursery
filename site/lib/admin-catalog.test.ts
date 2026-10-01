@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   attentionReasons,
+  editorPromoState,
   filterAdminItems,
   newOptionId,
   parseItemForm,
@@ -114,5 +115,14 @@ describe("promoPreview", () => {
     ] };
     expect(promoPreview(item, 10, today)).toEqual(["קטן: ₪3,780 במקום ₪4,200", "גודל 2: אין מחיר"]);
     expect(promoPreview(item, 0, today)).toEqual([]);
+  });
+});
+
+describe("editorPromoState", () => {
+  it("an ended promo opens switched off, with a note — so the item can be saved", () => {
+    expect(editorPromoState({ percent: 10, endsOn: "2026-09-25" }, today)).toEqual({ on: false, endedOn: "2026-09-25" });
+    expect(editorPromoState({ percent: 10, endsOn: "2026-10-01" }, today)).toEqual({ on: true, endedOn: null });
+    expect(editorPromoState({ percent: 10 }, today)).toEqual({ on: true, endedOn: null });
+    expect(editorPromoState(undefined, today)).toEqual({ on: false, endedOn: null });
   });
 });

@@ -56,7 +56,7 @@ export default async function AdminCatalogPage({ searchParams }: Props) {
         <p
           role={MESSAGES[first(sp.msg)].ok ? "status" : "alert"}
           className={`mt-3 rounded-xl px-4 py-2.5 text-sm font-semibold ${
-            MESSAGES[first(sp.msg)].ok ? "bg-[#F1EFDC] text-leaf-deep" : "bg-[#F6E3D6] text-clay-deep"
+            MESSAGES[first(sp.msg)].ok ? "bg-ok-bg text-leaf-deep" : "bg-alert-bg text-clay-ink"
           }`}
         >
           {MESSAGES[first(sp.msg)].text}

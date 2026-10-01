@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { deleteItemAction, saveItemAction } from "@/app/admin/catalog/actions";
-import { promoPreview, type ItemSaveState } from "@/lib/admin-catalog";
+import { editorPromoState, promoPreview, type ItemSaveState } from "@/lib/admin-catalog";
+import { promoEnds } from "@/lib/format";
 import type { Availability, CatalogItem, Category, ItemKind } from "@/lib/types";
 import { ConfirmSubmit } from "./ConfirmSubmit";
 import { PhotoManager } from "./PhotoManager";
@@ -40,7 +41,8 @@ interface EditorState {
 
 const num = (n: number | undefined) => (n === undefined ? "" : String(n));
 
-function toState(item: CatalogItem): EditorState {
+function toState(item: CatalogItem, today: string): EditorState {
+  const promo = editorPromoState(item.promo, today);
   return {
     slug: item.slug,
     rev: item.rev,
@@ -60,9 +62,10 @@ function toState(item: CatalogItem): EditorState {
     starred: item.starred,
     availability: item.availability,
     sort: String(item.sort),
-    promoOn: Boolean(item.promo),
+    promoOn: promo.on,
     promoPercent: item.promo ? String(item.promo.percent) : "",
-    promoEndsOn: item.promo?.endsOn ?? "",
+    // an ended promo comes back without its past date (turning it on needs a new one)
+    promoEndsOn: promo.on ? (item.promo?.endsOn ?? "") : "",
     options: item.options.map((o) => ({ id: o.id, labelHe: o.labelHe, specHe: o.specHe, price: o.price === null ? "" : String(o.price) })),
     specLines: item.specLines,
     photos: item.photos,
@@ -116,8 +119,10 @@ export function ItemEditor({
   isNew: boolean;
   justSaved: boolean;
 }) {
-  const [initial] = useState(() => JSON.stringify(toState(item)));
-  const [s, setS] = useState<EditorState>(() => toState(item));
+  const [initial] = useState(() => JSON.stringify(toState(item, today)));
+  const [s, setS] = useState<EditorState>(() => toState(item, today));
+  const endedPromo = editorPromoState(item.promo, today).endedOn;
+  const alertRef = useRef<HTMLDivElement>(null);
   const [result, action] = useActionState<ItemSaveState, FormData>(saveItemAction, { errors: [] });
   const set = <K extends keyof EditorState>(key: K, value: EditorState[K]) => setS((prev) => ({ ...prev, [key]: value }));
   const dirty = JSON.stringify(s) !== initial;
@@ -129,6 +134,29 @@ export function ItemEditor({
     window.dispatchEvent(new CustomEvent("admin:saved", { detail: "הפריט נשמר" }));
     window.history.replaceState(null, "", window.location.pathname);
   }, [justSaved]);
+
+  // a failed save is useless below the fold: bring the reasons into view
+  useEffect(() => {
+    if (result.errors.length === 0) return;
+    alertRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    alertRef.current?.focus({ preventScroll: true });
+  }, [result]);
+
+  // leaving through an in-app link (the list, the nav) asks first while there are unsaved changes
+  useEffect(() => {
+    if (!dirty) return;
+    const guard = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || a.target === "_blank" || e.defaultPrevented) return;
+      if (new URL(a.href, window.location.href).origin !== window.location.origin) return;
+      if (!window.confirm("יש שינויים שלא נשמרו. לצאת בלי לשמור?")) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener("click", guard, true);
+    return () => document.removeEventListener("click", guard, true);
+  }, [dirty]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -181,7 +209,7 @@ export function ItemEditor({
           ))}
 
         <Card title="תמונות" hint="הראשונה מופיעה בקטלוג. הכי טוב: העץ כולו, עם משהו לקנה מידה.">
-          <PhotoManager photos={s.photos} onChange={(p) => set("photos", p)} label={s.slug} />
+          <PhotoManager photos={s.photos} onChange={(update) => setS((prev) => ({ ...prev, photos: update(prev.photos) }))} label={s.slug} />
         </Card>
 
         <Card title="פרטים">
@@ -260,6 +288,11 @@ export function ItemEditor({
           <div className="-mt-8 flex justify-end">
             <Switch label="מבצע פעיל" checked={s.promoOn} onChange={(v) => set("promoOn", v)} />
           </div>
+          {!s.promoOn && endedPromo && (
+            <p className="mt-1 text-[13px] text-ink-muted">
+              המבצע הקודם ({item.promo!.percent}%) הסתיים ב־{promoEnds(endedPromo).replace("עד ", "")} — הוא כבר לא מוצג באתר. להפעלה מחדש: הדליקו ובחרו תאריך חדש.
+            </p>
+          )}
           {s.promoOn && (
             <>
               <div className="mt-2 grid grid-cols-2 gap-2.5">
@@ -365,7 +398,7 @@ export function ItemEditor({
         </details>
 
         {result.errors.length > 0 && (
-          <div role="alert" className="rounded-xl bg-[#F6E3D6] px-4 py-3 text-sm text-clay-deep">
+          <div ref={alertRef} tabIndex={-1} role="alert" className="scroll-mt-24 rounded-xl bg-alert-bg px-4 py-3 text-sm text-clay-ink focus:outline-none">
             <b>לא נשמר:</b>
             <ul className="mt-1 list-inside list-disc">
               {result.errors.map((e) => (
@@ -377,7 +410,17 @@ export function ItemEditor({
 
         <div className="fixed inset-x-0 bottom-0 z-40 border-t-[1.5px] border-line-sand bg-card px-4 pb-5 pt-3 shadow-[0_-8px_24px_rgba(38,31,18,.12)]">
           <div className="mx-auto flex max-w-5xl items-center gap-3">
-            {dirty && <span className="text-[13px] font-bold text-clay-deep">● שינויים לא שמורים</span>}
+            {result.errors.length > 0 ? (
+              <button
+                type="button"
+                onClick={() => alertRef.current?.scrollIntoView({ block: "center", behavior: "smooth" })}
+                className="min-h-11 text-start text-[13px] font-bold text-clay-ink underline underline-offset-4"
+              >
+                לא נשמר — {result.errors.length === 1 ? "בעיה אחת" : `${result.errors.length} בעיות`}
+              </button>
+            ) : (
+              dirty && <span className="text-[13px] font-bold text-clay-deep">● שינויים לא שמורים</span>
+            )}
             <SaveButton />
           </div>
         </div>

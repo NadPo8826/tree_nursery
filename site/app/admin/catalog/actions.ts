@@ -59,12 +59,9 @@ export async function saveCategoryAction(formData: FormData): Promise<void> {
     sort: existing!.sort,
   });
   if (!result.ok) backTo("categories", "cat-invalid");
+  if (nextSlug !== slug && categories.some((c) => c.slug === nextSlug)) backTo("categories", "cat-slug-taken");
   try {
-    if (nextSlug !== slug) {
-      if (categories.some((c) => c.slug === nextSlug)) backTo("categories", "cat-slug-taken");
-      await repo.renameCategory(slug, nextSlug);
-    }
-    await repo.upsertCategory(result.value);
+    await repo.updateCategory(slug, result.value); // rename + edit, all or nothing
   } catch (e) {
     if (e instanceof CategoryInUseError) backTo("categories", "cat-kind");
     throw e;
