@@ -150,3 +150,4 @@ Nothing new to see; this is a quick check that nothing broke.
 - [ ] Homepage, catalog, a tree page and a product page open normally.
 - [ ] Admin → קטלוג: edit and save an item.
 - [ ] The weekly Telegram summary names the most-viewed pages by their item names, products included.
+  - To get it now: Admin → עוזר ומזכיר → המזכיר בטלגרם, set the weekly summary day to today and the hour to the current hour, save, keep `npm run dev:all` running, and wait a minute.

@@ -3,11 +3,11 @@
 Design and rules: [`docs/superpowers/specs/2026-10-01-catalog-v2-design.md`](../docs/superpowers/specs/2026-10-01-catalog-v2-design.md).
 
 - **Items** are trees or products (`lib/types.ts` → `CatalogItem`). Each item belongs to one category, has one or more sizes with a price (or "no price yet"), an optional promo (% off, optional end date — it disappears by itself after that date), and a ★ "בחירת המשתלה" flag. Availability is במלאי / אזל / מוסתר. "עץ יחיד (כמות 1)" marks one specific tree: quantity 1, its own tag number and specs.
-- **Public site:** `/catalog` (deals band, a shelf per category, search, quick filters `?f=star|sale`), `/catalog/<category>`, `/tree/<slug>` and `/product/<slug>`. Visitors collect a "רשימת הצעת מחיר" and send it as one request; the server resolves names, sizes and prices from the database. The homepage shows "מבצעים חמים" (★ items + promos).
+- **Public site:** `/catalog` (deals band, a shelf per category, search, quick filters `?f=star`, `?f=sale` or `?f=star,sale`), `/catalog/<category>`, `/tree/<slug>` and `/product/<slug>`. Visitors collect a "רשימת הצעת מחיר" and send it as one request; the server resolves names, sizes and prices from the database. The homepage shows "מבצעים חמים" (★ items + promos).
 - **Owner:** `/admin/catalog` — items (★ / stock toggles, "דורש תשומת לב"), the item editor, categories (order = shelf order, intro text), promos.
 - **Telegram:** the secretary searches the catalog, answers "מה במבצע?", and changes prices, availability, promos, stars, photos and new items — every change arrives as a preview with ✅ / ✖ and happens only on ✅.
-- **Website chat:** answers from the public catalog only (`search_catalog`); it cannot change anything.
-- Only `PublicItem` (`lib/public-catalog.ts`) reaches pages, the chat, JSON-LD and the sitemap: hidden items, AI notes and switched-off prices never leave the server.
+- **Website chat:** answers from the public catalog only (`search_catalog`); it cannot change the catalog (its only write is saving a visitor's contact as a lead).
+- Pages, JSON-LD and the sitemap get only `PublicItem` (`lib/public-catalog.ts`): hidden items and switched-off prices never leave the server. **AI notes are not private** — the website chat passes them to visitors as care notes (the admin editor says so too).
 
 ## Data, backups and restore
 
