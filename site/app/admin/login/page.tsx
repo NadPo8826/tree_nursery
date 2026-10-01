@@ -31,8 +31,11 @@ export default async function AdminLoginPage({
       <h1 className="font-display text-2xl">כניסת מנהל</h1>
       {!isConfigured() ? (
         <p className="mt-4 text-sm text-clay-deep">
-          עדיין לא הוגדרה סיסמה. הוסיפו <code dir="ltr">ADMIN_PASSWORD=...</code>{" "}
-          לקובץ <code dir="ltr">site/.env.local</code> והפעילו מחדש את השרת.
+          הכניסה לניהול עדיין לא הוגדרה. הוסיפו לקובץ{" "}
+          <code dir="ltr">site/.env.local</code> את{" "}
+          <code dir="ltr">ADMIN_PASSWORD=...</code> ואת{" "}
+          <code dir="ltr">ADMIN_SESSION_SECRET=...</code> (מחרוזת אקראית של 32 תווים לפחות),
+          והפעילו מחדש את השרת.
         </p>
       ) : screen === "otp" ? (
         <form action={loginAction} className="mt-6 space-y-4">
@@ -62,6 +65,10 @@ export default async function AdminLoginPage({
           {params.error === "locked" ? (
             <p className="text-sm text-red-700">
               יותר מדי ניסיונות — נסו שוב בעוד רבע שעה.
+            </p>
+          ) : params.error === "wait" ? (
+            <p className="text-sm text-red-700">
+              קוד נשלח ממש עכשיו — השתמשו בקוד האחרון שקיבלתם. אפשר לבקש קוד חדש פעם בדקה (עד 5 ברבע שעה).
             </p>
           ) : params.error ? (
             <p className="text-sm text-red-700">הקוד שגוי או שפג תוקפו — נסו שוב.</p>

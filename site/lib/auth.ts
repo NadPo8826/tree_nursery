@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHmac, randomInt, timingSafeEqual } from "crypto";
 import { cookies, headers } from "next/headers";
 import { adminEntries } from "@/lib/telegram";
 
@@ -19,8 +19,16 @@ import { adminEntries } from "@/lib/telegram";
 const COOKIE_NAME = "admin_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14; // two weeks
 
+/**
+ * Dedicated signing key, never the password: a short password as HMAC key
+ * would let one captured cookie be brute-forced offline into forged
+ * sessions. Admin login stays disabled until a strong secret is set.
+ */
+const MIN_SECRET_LENGTH = 32;
+
 function secret(): string {
-  return process.env.ADMIN_SESSION_SECRET ?? process.env.ADMIN_PASSWORD ?? "";
+  const s = process.env.ADMIN_SESSION_SECRET ?? "";
+  return s.length >= MIN_SECRET_LENGTH ? s : "";
 }
 
 function sign(value: string): string {
@@ -39,7 +47,7 @@ async function cookieSecure(): Promise<boolean> {
 }
 
 export function isConfigured(): boolean {
-  return Boolean(process.env.ADMIN_PASSWORD);
+  return Boolean(process.env.ADMIN_PASSWORD) && secret() !== "";
 }
 
 export function checkPassword(password: string): boolean {
@@ -51,12 +59,19 @@ export function checkPassword(password: string): boolean {
 }
 
 /* ---- Telegram login codes: the second factor, per user -------------- */
-/* 6-digit codes keyed by username; single-use, 5-minute expiry,         */
-/* 5 attempts. A code only ever goes to that username's own chat.        */
+/* 6-digit codes keyed by username; single-use, 5-minute expiry, a       */
+/* shared budget of 5 wrong attempts that a resend does NOT reset, one   */
+/* code per minute and at most 5 per 15 minutes. A code only ever goes   */
+/* to that username's own chat.                                          */
+
+const CODE_TTL_MS = 5 * 60_000;
+const RESEND_GAP_MS = 60_000;
+const ISSUE_WINDOW_MS = 15 * 60_000;
+const MAX_ISSUES_PER_WINDOW = 5;
 
 const tgLoginCodes = new Map<
   string,
-  { hash: string; expiresAt: number; attempts: number }
+  { hash: string; expiresAt: number; attempts: number; issuedAt: number[] }
 >();
 
 /** OTP is on when the bot is configured AND at least one admin has a name. */
@@ -65,16 +80,25 @@ export async function isTelegramLoginAvailable(): Promise<boolean> {
   return (await adminEntries()).some((e) => e.name);
 }
 
-export function issueTelegramLoginCode(username: string): string {
+/** A new code, or null when this user must wait (resend throttle / cap). */
+export function issueTelegramLoginCode(username: string): string | null {
+  const now = Date.now();
   // opportunistic GC so abandoned logins don't accumulate
   for (const [key, entry] of tgLoginCodes) {
-    if (Date.now() > entry.expiresAt) tgLoginCodes.delete(key);
+    if (now - (entry.issuedAt.at(-1) ?? 0) > ISSUE_WINDOW_MS) tgLoginCodes.delete(key);
   }
-  const code = String(Math.floor(100000 + Math.random() * 900000));
-  tgLoginCodes.set(username.trim().toLowerCase(), {
+  const key = username.trim().toLowerCase();
+  const prev = tgLoginCodes.get(key);
+  const recent = (prev?.issuedAt ?? []).filter((t) => now - t < ISSUE_WINDOW_MS);
+  if (recent.length > 0 && now - recent[recent.length - 1] < RESEND_GAP_MS) return null;
+  if (recent.length >= MAX_ISSUES_PER_WINDOW) return null;
+  const code = String(randomInt(100000, 1000000));
+  tgLoginCodes.set(key, {
     hash: createHmac("sha256", secret()).update(code).digest("hex"),
-    expiresAt: Date.now() + 5 * 60_000,
-    attempts: 0,
+    expiresAt: now + CODE_TTL_MS,
+    // wrong guesses carry over to the new code within the window
+    attempts: recent.length > 0 ? (prev?.attempts ?? 0) : 0,
+    issuedAt: [...recent, now],
   });
   return code;
 }
@@ -84,7 +108,8 @@ export function verifyTelegramLoginCode(username: string, code: string): boolean
   const entry = tgLoginCodes.get(key);
   if (!entry) return false;
   if (Date.now() > entry.expiresAt || entry.attempts >= 5) {
-    tgLoginCodes.delete(key);
+    // keep issuedAt (the throttle); just make the code unusable
+    entry.hash = "";
     return false;
   }
   entry.attempts++;
@@ -92,7 +117,7 @@ export function verifyTelegramLoginCode(username: string, code: string): boolean
   const a = Buffer.from(given);
   const b = Buffer.from(entry.hash);
   const ok = a.length === b.length && timingSafeEqual(a, b);
-  if (ok) tgLoginCodes.delete(key); // single use
+  if (ok) tgLoginCodes.delete(key); // single use; a fresh login starts clean
   return ok;
 }
 

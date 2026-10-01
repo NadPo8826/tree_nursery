@@ -43,14 +43,23 @@ function loginCodeMessage(code: string): string {
   return `קוד הכניסה שלך לניהול האתר: ${code}\nתקף ל־5 דקות. אם לא ניסית להתחבר עכשיו — התעלם מההודעה.`;
 }
 
-/** A Telegram outage must fail the login gracefully, never 500 it. */
-async function sendLoginCode(username: string, chatId: string): Promise<boolean> {
+/**
+ * "wait" = throttled (a code went out under a minute ago, or the per-user
+ * cap is reached) — the last code sent is still the one to use.
+ * A Telegram outage must fail the login gracefully, never 500 it.
+ */
+async function sendLoginCode(
+  username: string,
+  chatId: string,
+): Promise<"sent" | "wait" | "failed"> {
+  const code = issueTelegramLoginCode(username);
+  if (!code) return "wait";
   try {
-    await tgSend(chatId, loginCodeMessage(issueTelegramLoginCode(username)));
-    return true;
+    await tgSend(chatId, loginCodeMessage(code));
+    return "sent";
   } catch (e) {
     console.error("login code send failed:", e);
-    return false;
+    return "failed";
   }
 }
 
@@ -81,9 +90,9 @@ export async function loginAction(formData: FormData): Promise<void> {
     if (step === "resend") {
       // the signed pending cookie is proof of a fresh password check
       const admin = await findAdminByName(username);
-      if (admin && !(await sendLoginCode(admin.name, admin.chatId))) {
-        redirect("/admin/login?step=otp&error=send");
-      }
+      const sent = admin ? await sendLoginCode(admin.name, admin.chatId) : "sent";
+      if (sent === "failed") redirect("/admin/login?step=otp&error=send");
+      if (sent === "wait") redirect("/admin/login?step=otp&error=wait");
       redirect("/admin/login?step=otp&tg=sent");
     }
 
@@ -119,11 +128,10 @@ export async function loginAction(formData: FormData): Promise<void> {
     recordFail();
     redirect("/admin/login?error=1");
   }
-  if (!(await sendLoginCode(admin!.name, admin!.chatId))) {
-    redirect("/admin/login?error=send");
-  }
+  const sent = await sendLoginCode(admin!.name, admin!.chatId);
+  if (sent === "failed") redirect("/admin/login?error=send");
   await setPendingLogin(admin!.name);
-  redirect("/admin/login?step=otp");
+  redirect(sent === "wait" ? "/admin/login?step=otp&error=wait" : "/admin/login?step=otp");
 }
 
 export async function logoutAction(): Promise<void> {
