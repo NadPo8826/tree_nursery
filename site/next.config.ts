@@ -65,6 +65,11 @@ const oldSiteRedirects = [
 ].map((r) => ({ ...r, permanent: true }));
 
 const nextConfig: NextConfig = {
+  // Dev only: lets a phone on the same Wi-Fi open the dev server by LAN IP.
+  // Without this, Next 16 blocks the JS chunks for non-localhost origins and
+  // the page renders but never hydrates (menu, chat, forms all dead).
+  // Patterns cover every private range, since the IP changes per network.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*"],
   redirects: async () => oldSiteRedirects,
   headers: async () => [
     { source: "/:path*", headers: securityHeaders },
