@@ -31,6 +31,55 @@ describe("leads", () => {
   });
 });
 
+describe("lead list: tabs, archive, pages", () => {
+  const at = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString();
+  it("pages newest first within a tab, keeps finished leads in the archive, counts each tab", () => {
+    const s = store();
+    for (let i = 0; i < 5; i++) s.addLead({ ...lead(`q${i}`, at(i)), channel: "rfq" });
+    s.addLead({ ...lead("v", at(10)), topic: "visit" });
+    s.addLead({ ...lead("p", at(11)), isPro: true });
+    s.setLeadStatus("q0", "planted");
+    s.setLeadStatus("v", "irrelevant");
+
+    const first = s.listLeadsPage({ view: "active", kind: "quote", page: 1, pageSize: 3 });
+    expect(first.total).toBe(4);
+    expect(first.leads.map((l) => l.id)).toEqual(["q4", "q3", "q2"]);
+    expect(s.listLeadsPage({ view: "active", kind: "quote", page: 2, pageSize: 3 }).leads.map((l) => l.id)).toEqual(["q1"]);
+    expect(s.listLeadsPage({ view: "active", page: 1, pageSize: 10 }).leads.map((l) => l.id)).toEqual(["p", "q4", "q3", "q2", "q1"]);
+    expect(s.listLeadsPage({ view: "archive", page: 1, pageSize: 10 }).leads.map((l) => l.id)).toEqual(["v", "q0"]);
+
+    expect(s.leadCounts()).toEqual({
+      active: { all: 5, quote: 4, visit: 0, callback: 0, question: 0, pro: 1, other: 0 },
+      archive: 2,
+    });
+  });
+
+  it("closing stamps closedAt; reopening brings the lead back", () => {
+    const s = store();
+    s.addLead(lead("a", at(0)));
+    s.setLeadStatus("a", "planted");
+    expect(s.getLeads()[0].closedAt).toBeDefined();
+    s.setLeadStatus("a", "contacted");
+    expect(s.getLeads()[0].closedAt).toBeUndefined();
+    expect(s.leadCounts().archive).toBe(0);
+  });
+
+  it("erases details of leads finished before the cutoff — once, and only those", () => {
+    const s = store();
+    s.addLead({ ...lead("old", "2023-01-01T00:00:00.000Z"), status: "planted", closedAt: "2024-01-01T00:00:00.000Z" });
+    s.addLead({ ...lead("legacy", "2023-06-01T00:00:00.000Z"), status: "irrelevant" }); // closed before closedAt existed
+    s.addLead({ ...lead("recent", "2025-06-01T00:00:00.000Z"), status: "planted", closedAt: "2026-06-01T00:00:00.000Z" });
+    s.addLead({ ...lead("open", "2022-01-01T00:00:00.000Z"), status: "contacted" });
+    expect(s.anonymizeClosedLeads("2024-10-02T00:00:00.000Z", "2026-10-02T03:00:00.000Z")).toBe(2);
+    const byId = Object.fromEntries(s.getLeads().map((l) => [l.id, l]));
+    expect(byId.old).toMatchObject({ name: "", phone: "", anonymizedAt: "2026-10-02T03:00:00.000Z" });
+    expect(byId.legacy.name).toBe("");
+    expect(byId.recent.name).toBe("דנה");
+    expect(byId.open.name).toBe("דנה");
+    expect(s.anonymizeClosedLeads("2024-10-02T00:00:00.000Z", "2026-10-03T03:00:00.000Z")).toBe(0);
+  });
+});
+
 describe("reminders", () => {
   it("a reminder added while due ones are being marked done is kept", () => {
     const s = store();

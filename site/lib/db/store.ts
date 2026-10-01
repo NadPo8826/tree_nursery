@@ -1,10 +1,12 @@
 import type { PageviewBatch } from "@/lib/track-paths";
 import type { LegacyLeadItem } from "@/lib/lead-items";
 import type { Availability, CatalogItem, Category, Guide, LeadItem, Project, Promo } from "@/lib/types";
+import type { LeadKind } from "@/lib/lead-lifecycle";
 import type { LegacyTree } from "./legacy-tree";
 
 /** Lead captured from any channel (form / RFQ / AI chat). */
-export type LeadStatus = "new" | "contacted" | "visited" | "planted";
+/** "planted" and "irrelevant" close a lead (it moves to the archive). */
+export type LeadStatus = "new" | "contacted" | "visited" | "planted" | "irrelevant";
 export type LeadChannel =
   | "form"
   | "rfq"
@@ -17,6 +19,14 @@ export interface SentQuote {
   at: string; // ISO
   body: string;
   via: "email" | "telegram"; // telegram = delivered to the owner to forward
+}
+
+export interface LeadPageQuery {
+  view: "active" | "archive";
+  /** One tab of the open leads; omitted = all of them. */
+  kind?: LeadKind;
+  page: number;
+  pageSize: number;
 }
 
 export interface Lead {
@@ -35,6 +45,10 @@ export interface Lead {
   isPro: boolean;
   status: LeadStatus;
   quotesSent?: SentQuote[];
+  /** When it was marked planted / not relevant (lib/lead-lifecycle). */
+  closedAt?: string;
+  /** Personal details erased under the retention rule. */
+  anonymizedAt?: string;
 }
 
 /** A reminder the owner sets via the Telegram secretary. */
@@ -240,6 +254,11 @@ export interface Repo {
   getLeads(): Promise<Lead[]>;
   addLead(lead: Lead): Promise<void>;
   setLeadStatus(id: string, status: LeadStatus): Promise<void>;
+  /** One page of the admin list: open leads (optionally one tab) or the archive, newest first. */
+  listLeadsPage(query: LeadPageQuery): Promise<{ leads: Lead[]; total: number }>;
+  leadCounts(): Promise<{ active: Record<LeadKind | "all", number>; archive: number }>;
+  /** Erases personal details of leads finished before `cutoffIso` (retention rule); returns how many. */
+  anonymizeClosedLeads(cutoffIso: string, nowIso: string): Promise<number>;
   appendLeadQuote(id: string, quote: SentQuote): Promise<void>;
   deleteLead(id: string): Promise<void>;
 

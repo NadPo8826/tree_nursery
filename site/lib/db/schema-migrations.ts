@@ -1,4 +1,5 @@
 import { upgradeLegacyLeadItem } from "@/lib/lead-items";
+import { leadKind } from "@/lib/lead-lifecycle";
 import type { LeadItem } from "@/lib/types";
 import type { Db } from "./sqlite";
 
@@ -27,5 +28,22 @@ export const MIGRATIONS: Record<number, (db: Db) => void> = {
   // it never held items, so deleting it can't hit the items foreign key
   3: (db) => {
     db.prepare("DELETE FROM categories WHERE system IS NOT NULL").run();
+  },
+  // v4: each lead filed under its admin tab (kind) so the list pages in SQL
+  4: (db) => {
+    const columns = db.prepare("PRAGMA table_info(leads)").all() as { name: string }[];
+    if (!columns.some((c) => c.name === "kind")) {
+      db.exec("ALTER TABLE leads ADD COLUMN kind TEXT NOT NULL DEFAULT 'other'");
+    }
+    db.exec("CREATE INDEX IF NOT EXISTS leads_kind ON leads(kind, created_at)");
+    const rows = db.prepare("SELECT id, json FROM leads").all() as { id: string; json: string }[];
+    const save = db.prepare("UPDATE leads SET kind = ? WHERE id = ?");
+    for (const row of rows) {
+      try {
+        save.run(leadKind({ interest: "", isPro: false, channel: "form", ...JSON.parse(row.json) }), row.id);
+      } catch {
+        // an unreadable row keeps the default ("other")
+      }
+    }
   },
 };

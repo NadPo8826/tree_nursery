@@ -91,7 +91,28 @@ describe("schema v3", () => {
     insert.run("עצי-זית", "עצי זית", 1, null);
     v2.close();
     const db = t.track(openDatabase(dir));
-    expect(db.pragma("user_version", { simple: true })).toBe(3);
+    expect(db.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
     expect(db.prepare("SELECT slug FROM categories").all()).toEqual([{ slug: "עצי-זית" }]);
+  });
+});
+
+describe("schema v4", () => {
+  it("files each existing lead under its tab", () => {
+    const dir = t.dir();
+    const v3 = new Database(path.join(dir, DB_FILE));
+    v3.exec(SCHEMA_SQL);
+    v3.pragma("user_version = 3");
+    const insert = v3.prepare("INSERT INTO leads (id, created_at, status, json) VALUES (?, ?, ?, ?)");
+    insert.run("r", "2026-01-01T00:00:00Z", "new", JSON.stringify({ id: "r", channel: "rfq", interest: "", isPro: false, items: [] }));
+    insert.run("v", "2026-01-02T00:00:00Z", "new", JSON.stringify({ id: "v", channel: "form", topic: "visit", interest: "", isPro: false, items: [] }));
+    insert.run("bad", "2026-01-03T00:00:00Z", "new", "{not json");
+    v3.close();
+    const db = t.track(openDatabase(dir));
+    expect(db.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
+    expect(db.prepare("SELECT id, kind FROM leads ORDER BY id").all()).toEqual([
+      { id: "bad", kind: "other" },
+      { id: "r", kind: "quote" },
+      { id: "v", kind: "visit" },
+    ]);
   });
 });

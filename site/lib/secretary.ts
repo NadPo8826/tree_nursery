@@ -76,7 +76,7 @@ function ilTime(iso: string): string {
 }
 
 function statusHe(s: LeadStatus): string {
-  return { new: "חדש — טרם טופל", contacted: "יצרנו קשר", visited: "ביקר במשתלה", planted: "נטע" }[s];
+  return { new: "חדש — טרם טופל", contacted: "יצרנו קשר", visited: "ביקר במשתלה", planted: "נטע", irrelevant: "לא רלוונטי" }[s];
 }
 
 function leadLine(lead: Lead): string {
@@ -107,7 +107,7 @@ const tools: Anthropic.Tool[] = [
       properties: {
         status: {
           type: "string",
-          enum: ["new", "contacted", "visited", "planted", "all"],
+          enum: ["new", "contacted", "visited", "planted", "irrelevant", "all"],
           description: "סטטוס לסינון. ברירת מחדל: all",
         },
         limit: { type: "number", description: "כמה להחזיר (ברירת מחדל 10)" },
@@ -127,12 +127,12 @@ const tools: Anthropic.Tool[] = [
   },
   {
     name: "set_lead_status",
-    description: "עדכון סטטוס פנייה: contacted (יצרנו קשר) / visited (ביקר) / planted (נטע) / new.",
+    description: "עדכון סטטוס פנייה: contacted (יצרנו קשר) / visited (ביקר) / planted (נטע) / irrelevant (לא רלוונטי) / new. planted ו־irrelevant מעבירים את הפנייה לארכיון.",
     input_schema: {
       type: "object",
       properties: {
         id: { type: "string" },
-        status: { type: "string", enum: ["new", "contacted", "visited", "planted"] },
+        status: { type: "string", enum: ["new", "contacted", "visited", "planted", "irrelevant"] },
       },
       required: ["id", "status"],
       additionalProperties: false,

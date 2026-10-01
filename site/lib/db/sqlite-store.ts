@@ -1,5 +1,6 @@
 import { MAX_PATHS_PER_DAY, MAX_VISITORS_PER_DAY, type PageviewBatch } from "@/lib/track-paths";
 import type { Guide, Project } from "@/lib/types";
+import { anonymizeLead, CLOSED_STATUSES, leadKind, withStatus, type LeadKind } from "@/lib/lead-lifecycle";
 import { normalizeMedia, normalizeSettings, normalizeTelegramState } from "./defaults";
 import { createItemRepo } from "./items";
 import type { Db } from "./sqlite";
@@ -38,7 +39,40 @@ export function createSyncStore(db: Db): SyncStore {
 
   const leadsAll = db.prepare<[], { json: string }>("SELECT json FROM leads ORDER BY created_at DESC");
   const leadOne = db.prepare<[string], { json: string }>("SELECT json FROM leads WHERE id = ?");
-  const leadInsert = db.prepare("INSERT INTO leads (id, created_at, status, json) VALUES (?, ?, ?, ?)");
+  const leadInsert = db.prepare("INSERT INTO leads (id, created_at, status, kind, json) VALUES (?, ?, ?, ?, ?)");
+  // fixed SQL only: the archive is the closed statuses; a tab is a bound parameter
+  const closedList = CLOSED_STATUSES.map((s) => `'${s}'`).join(",");
+  const leadPage = (archive: boolean, byKind: boolean) => {
+    const where = `status ${archive ? "IN" : "NOT IN"} (${closedList})${byKind ? " AND kind = @kind" : ""}`;
+    return {
+      rows: db.prepare<Record<string, unknown>, { json: string }>(
+        `SELECT json FROM leads WHERE ${where} ORDER BY created_at DESC LIMIT @limit OFFSET @offset`,
+      ),
+      count: db.prepare<Record<string, unknown>, { n: number }>(`SELECT COUNT(*) AS n FROM leads WHERE ${where}`),
+    };
+  };
+  const leadPages = {
+    active: leadPage(false, false),
+    activeKind: leadPage(false, true),
+    archive: leadPage(true, false),
+  };
+  const activeByKind = db.prepare<[], { kind: LeadKind; n: number }>(
+    `SELECT kind, COUNT(*) AS n FROM leads WHERE status NOT IN (${closedList}) GROUP BY kind`,
+  );
+  const archiveCount = db.prepare<[], { n: number }>(`SELECT COUNT(*) AS n FROM leads WHERE status IN (${closedList})`);
+  const closedRows = db.prepare<[], { id: string; json: string }>(`SELECT id, json FROM leads WHERE status IN (${closedList})`);
+  const leadJson = db.prepare("UPDATE leads SET json = ? WHERE id = ?");
+  const anonymizeClosed = db.transaction((cutoffIso: string, nowIso: string) => {
+    let n = 0;
+    for (const row of closedRows.all()) {
+      const lead = JSON.parse(row.json) as Lead;
+      if (lead.anonymizedAt) continue;
+      if ((lead.closedAt ?? lead.createdAt) >= cutoffIso) continue;
+      leadJson.run(JSON.stringify(anonymizeLead(lead, nowIso)), row.id);
+      n++;
+    }
+    return n;
+  });
   const leadUpdate = db.prepare("UPDATE leads SET status = ?, json = ? WHERE id = ?");
   const leadDelete = db.prepare("DELETE FROM leads WHERE id = ?");
   const updateLead = db.transaction((id: string, change: (l: Lead) => Lead) => {
@@ -164,8 +198,23 @@ export function createSyncStore(db: Db): SyncStore {
     updateCategory: (from, category) => items.updateCategory(from, category),
 
     getLeads: () => parse<Lead>(leadsAll.all()),
-    addLead: (lead) => void leadInsert.run(lead.id, lead.createdAt, lead.status, JSON.stringify(lead)),
-    setLeadStatus: (id, status) => updateLead(id, (l) => ({ ...l, status })),
+    addLead: (lead) => void leadInsert.run(lead.id, lead.createdAt, lead.status, leadKind(lead), JSON.stringify(lead)),
+    setLeadStatus: (id, status) => updateLead(id, (l) => withStatus(l, status, new Date().toISOString())),
+    listLeadsPage: ({ view, kind, page, pageSize }) => {
+      const q = view === "archive" ? leadPages.archive : kind ? leadPages.activeKind : leadPages.active;
+      const size = Math.min(100, Math.max(1, Math.floor(pageSize)));
+      const params = { kind: kind ?? null, limit: size, offset: (Math.max(1, Math.floor(page)) - 1) * size };
+      return { leads: parse<Lead>(q.rows.all(params)), total: q.count.get(params)!.n };
+    },
+    leadCounts: () => {
+      const active: Record<LeadKind | "all", number> = { all: 0, quote: 0, visit: 0, callback: 0, question: 0, pro: 0, other: 0 };
+      for (const { kind, n } of activeByKind.all()) {
+        active[kind] = (active[kind] ?? 0) + n;
+        active.all += n;
+      }
+      return { active, archive: archiveCount.get()!.n };
+    },
+    anonymizeClosedLeads: (cutoffIso, nowIso) => anonymizeClosed(cutoffIso, nowIso),
     appendLeadQuote: (id, quote) =>
       updateLead(id, (l) => ({ ...l, quotesSent: [...(l.quotesSent ?? []), quote] })),
     deleteLead: (id) => void leadDelete.run(id),
