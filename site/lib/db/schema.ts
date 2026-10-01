@@ -1,5 +1,5 @@
 /** Bump with a migration step in applySchema when the schema changes. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS categories (

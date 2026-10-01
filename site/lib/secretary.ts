@@ -14,6 +14,7 @@ import { tgSendToAdmins } from "@/lib/telegram";
 import { emailFrom, rtlEmailHtml } from "@/lib/notify";
 import { safeCalculate } from "@/lib/calc";
 import { isUploadedPhoto } from "@/lib/uploads";
+import { formatLeadItem } from "@/lib/lead-items";
 import { legacyPromo } from "@/lib/db/tree-adapter";
 import { runGeminiLoop } from "@/lib/gemini";
 import {
@@ -627,7 +628,7 @@ async function runTool(
         name: lead.name,
         interest: lead.interest,
         message: lead.message,
-        items: lead.items.map((i) => `${i.treeName} × ${i.qtyRange}`),
+        items: lead.items.map(formatLeadItem),
       },
       note: CUSTOMER_TEXT_NOTE,
       isPro: lead.isPro,

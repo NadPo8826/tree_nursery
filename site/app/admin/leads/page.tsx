@@ -4,6 +4,7 @@ import type { Lead } from "@/lib/db";
 import { requireAdminPage } from "@/lib/admin-guard";
 import { SaveButton } from "@/components/admin/SaveButton";
 import { deleteLeadAction, setLeadStatusAction } from "../actions";
+import { formatLeadItem } from "@/lib/lead-items";
 
 const statusLabels = [
   ["new", "חדש"],
@@ -135,12 +136,12 @@ export default async function AdminLeadsPage({
             {lead.interest && <p className="mt-2 text-sm">{lead.interest}</p>}
             {lead.items.length > 0 && (
               <ul className="mt-2 flex flex-wrap gap-2 text-xs">
-                {lead.items.map((item) => (
+                {lead.items.map((item, n) => (
                   <li
-                    key={item.treeSlug}
+                    key={`${item.itemSlug}-${n}`}
                     className="rounded-full bg-sand px-3 py-1"
                   >
-                    {item.treeName} × {item.qtyRange}
+                    {formatLeadItem(item)}
                   </li>
                 ))}
               </ul>

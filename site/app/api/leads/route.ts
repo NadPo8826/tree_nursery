@@ -4,6 +4,7 @@ import { repo } from "@/lib/db";
 import type { Lead, LeadItem } from "@/lib/db";
 import { leadTopicLabel } from "@/lib/types";
 import { notifyNewLead } from "@/lib/notify";
+import { upgradeLegacyLeadItem } from "@/lib/lead-items";
 
 /**
  * Public lead intake — every channel (visit form, RFQ, AI chat) posts here.
@@ -83,16 +84,17 @@ export async function POST(req: NextRequest) {
   }
 
   const rawItems = Array.isArray(body.items) ? body.items.slice(0, 40) : [];
+  // interim (replaced by server-side resolution in the next commit)
   const items: LeadItem[] = rawItems
     .map((item) => {
       const rec = item as Record<string, unknown>;
-      return {
+      return upgradeLegacyLeadItem({
         treeSlug: str(rec.treeSlug, 80),
         treeName: str(rec.treeName, 80),
         qtyRange: str(rec.qtyRange, 10),
-      };
+      });
     })
-    .filter((item) => item.treeSlug && item.treeName);
+    .filter((item): item is LeadItem => item !== null && Boolean(item.itemSlug && item.itemName));
 
   const lead: Lead = {
     id: randomUUID(),

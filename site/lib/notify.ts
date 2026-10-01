@@ -1,6 +1,7 @@
 import { repo } from "@/lib/db";
 import type { Lead } from "@/lib/db";
 import { tgSendToAdmins } from "@/lib/telegram";
+import { formatLeadItem } from "@/lib/lead-items";
 
 /**
  * Hebrew plain-text renders unpredictably (often LTR) across mail clients —
@@ -39,7 +40,7 @@ function leadSummary(lead: Lead): string {
   if (lead.items.length > 0) {
     lines.push("עצים שנבחרו:");
     for (const item of lead.items) {
-      lines.push(`- ${item.treeName} × ${item.qtyRange}`);
+      lines.push(`- ${formatLeadItem(item)}`);
     }
   }
   if (lead.message) lines.push(`הודעה: ${lead.message}`);

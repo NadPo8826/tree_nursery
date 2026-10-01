@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
+import { SCHEMA_SQL, SCHEMA_VERSION } from "@/lib/db/schema";
 import { DB_FILE, openDatabase, openMemoryDatabase } from "@/lib/db/sqlite";
 import { tempDataDirs } from "@/lib/testing/temp-db";
 
@@ -13,7 +15,7 @@ describe("openDatabase", () => {
   it("creates the schema with WAL, foreign keys and the schema version", () => {
     const db = t.db();
     expect(tables(db)).toEqual(expect.arrayContaining(["categories", "items", "item_options", "leads", "docs", "analytics_paths"]));
-    expect(db.pragma("user_version", { simple: true })).toBe(1);
+    expect(db.pragma("user_version", { simple: true })).toBe(SCHEMA_VERSION);
     expect(db.pragma("journal_mode", { simple: true })).toBe("wal");
     expect(db.pragma("foreign_keys", { simple: true })).toBe(1);
   });
@@ -37,5 +39,25 @@ describe("openMemoryDatabase", () => {
   it("has the full schema", () => {
     const db = t.track(openMemoryDatabase());
     expect(tables(db)).toEqual(expect.arrayContaining(["items", "leads"]));
+  });
+});
+
+describe("schema v2", () => {
+  it("upgrades stored lead items from the v1 shape", () => {
+    const dir = t.dir();
+    const v1 = new Database(path.join(dir, DB_FILE));
+    v1.exec(SCHEMA_SQL);
+    v1.pragma("user_version = 1");
+    const old = { id: "l1", items: [{ treeSlug: "oak", treeName: "אלון", qtyRange: "4" }] };
+    v1.prepare("INSERT INTO leads (id, created_at, status, json) VALUES (?, ?, ?, ?)").run(
+      "l1", "2026-09-01T00:00:00Z", "new", JSON.stringify(old),
+    );
+    v1.close();
+    const db = t.track(openDatabase(dir));
+    expect(db.pragma("user_version", { simple: true })).toBe(2);
+    const row = db.prepare("SELECT json FROM leads WHERE id = 'l1'").get() as { json: string };
+    expect(JSON.parse(row.json).items).toEqual([
+      { itemSlug: "oak", itemName: "אלון", legacyQty: "4", legacy: true },
+    ]);
   });
 });

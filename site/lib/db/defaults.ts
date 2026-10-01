@@ -5,7 +5,7 @@ import { guides as seedGuides } from "@/data/guides";
 import { projects as seedProjects } from "@/data/projects";
 import type { Tree } from "@/lib/types";
 import { defaultMedia, emptyAiPrompts } from "./store";
-import type { DbShape, Lead, Quote, Settings, SiteMedia, TelegramState } from "./store";
+import type { DbShape, Quote, Settings, SiteMedia, TelegramState } from "./store";
 
 export const defaultSettings: Settings = {
   siteName: site.name,
@@ -110,7 +110,7 @@ export function normalizeDbShape(raw: unknown): DbShape {
   };
   return {
     trees: list<Tree>("trees"),
-    leads: list<Lead>("leads"),
+    leads: list<DbShape["leads"][number]>("leads"),
     settings: normalizeSettings(record<Settings>("settings")),
     guides: list("guides"),
     projects: list("projects"),

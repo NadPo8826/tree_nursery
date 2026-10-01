@@ -2,7 +2,8 @@ import { randomUUID } from "crypto";
 import { israelToday } from "@/lib/catalog";
 import { cleanText, hasHiddenChars, ITEM_SLUG, validateItem } from "@/lib/catalog-validate";
 import { isUploadedPhoto } from "@/lib/uploads";
-import type { CatalogItem } from "@/lib/types";
+import { upgradeLegacyLeadItem } from "@/lib/lead-items";
+import type { CatalogItem, LeadItem } from "@/lib/types";
 import { createItemRepo } from "./items";
 import type { Db } from "./sqlite";
 import { createSyncStore, ensureCategoryForName } from "./sqlite-store";
@@ -135,11 +136,15 @@ export function importDbShape(db: Db, shape: DbShape, report: string[]): ImportC
       message: clean(raw.message, "message", true),
       interest: clean(raw.interest, "interest"),
       status: raw.status ?? "new",
-      items: (Array.isArray(raw.items) ? raw.items : []).map((item, n) => ({
-        treeSlug: clean(item.treeSlug, `items[${n}].treeSlug`),
-        treeName: clean(item.treeName, `items[${n}].treeName`),
-        qtyRange: clean(item.qtyRange, `items[${n}].qtyRange`),
-      })),
+      items: (Array.isArray(raw.items) ? raw.items : [])
+        .map((item, n) =>
+          upgradeLegacyLeadItem({
+            treeSlug: clean(item.treeSlug, `items[${n}].treeSlug`),
+            treeName: clean(item.treeName, `items[${n}].treeName`),
+            qtyRange: clean(item.qtyRange, `items[${n}].qtyRange`),
+          }),
+        )
+        .filter((item): item is LeadItem => item !== null),
       ...(raw.quotesSent
         ? { quotesSent: raw.quotesSent.map((q, n) => ({ ...q, body: clean(q.body, `quotesSent[${n}].body`, true) })) }
         : {}),

@@ -1,5 +1,6 @@
 ﻿import type { PageviewBatch } from "@/lib/track-paths";
-import type { Guide, Project, Tree } from "@/lib/types";
+import type { LegacyLeadItem } from "@/lib/lead-items";
+import type { Guide, LeadItem, Project, Tree } from "@/lib/types";
 
 /** Lead captured from any channel (form / RFQ / AI chat). */
 export type LeadStatus = "new" | "contacted" | "visited" | "planted";
@@ -10,11 +11,6 @@ export type LeadChannel =
   | "whatsapp_click"
   | "manual"; // created by the owner via the Telegram secretary (phone contact etc.)
 
-export interface LeadItem {
-  treeSlug: string;
-  treeName: string;
-  qtyRange: string;
-}
 
 /** A quote the secretary sent for this lead — shown on the admin lead card. */
 export interface SentQuote {
@@ -200,7 +196,8 @@ export const defaultMedia: SiteMedia = {
 
 export interface DbShape {
   trees: Tree[];
-  leads: Lead[];
+  /** db.json leads still carry the pre-v2 item shape. */
+  leads: (Omit<Lead, "items"> & { items: LegacyLeadItem[] })[];
   settings: Settings;
   guides: Guide[];
   projects: Project[];

@@ -141,3 +141,22 @@ export interface Category {
   /** Built-in: members are all unique trees; not assignable to items. */
   system?: "veterans";
 }
+
+/** A requested item on a lead, as the server resolved it (spec §2, §8.1). */
+export interface LeadItem {
+  itemSlug: string;
+  itemName: string; // server-resolved at submit time
+  optionLabel?: string; // server-resolved; absent for single-price items
+  qty?: number; // 1–999
+  unitPrice?: number; // effective price (promo applied) at submit time
+  legacyQty?: string; // old free-text quantity
+  /** Migrated from the old form — the name came from the visitor's browser. */
+  legacy?: true;
+}
+
+/** What a browser may send to /api/leads — ids only (spec §8.1). */
+export interface LeadRequestItem {
+  slug: string;
+  optionId?: string;
+  qty: number;
+}

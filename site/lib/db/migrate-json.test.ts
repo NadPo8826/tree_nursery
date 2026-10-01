@@ -57,7 +57,7 @@ describe("migrateJsonFile", () => {
 
     const s = createSyncStore(db);
     expect(s.getSettings().phone).toBe("04-1234567");
-    expect(s.getLeads()[0].items[0]).toEqual({ treeSlug: "pomegranate", treeName: "רימון מובחר", qtyRange: "3" });
+    expect(s.getLeads()[0].items[0]).toEqual({ itemSlug: "pomegranate", itemName: "רימון מובחר", legacyQty: "3", legacy: true });
     expect(s.getTelegramLog()).toHaveLength(1);
     expect(s.getAnalytics()["2026-10-01"].paths["/"]).toBe(3);
 
@@ -130,7 +130,7 @@ describe("migration repairs and reports instead of dropping", () => {
     expect(items.listCategories().every((c) => c.slug.length <= 50)).toBe(true);
     const lead = createSyncStore(db).getLeads()[0];
     expect(lead.name).toBe("נדב");
-    expect(lead.items[0].treeName).toBe("רימון");
+    expect(lead.items[0].itemName).toBe("רימון");
 
     const files = fs.readdirSync(path.join(dir, "backups"));
     const reportFile = files.find((f) => f.startsWith("migration-report-"));

@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
+import { MIGRATIONS } from "./schema-migrations";
 import { SCHEMA_SQL, SCHEMA_VERSION } from "./schema";
 
 export type Db = Database.Database;
@@ -16,8 +17,12 @@ export interface OpenOptions {
 export function applySchema(db: Db): void {
   const version = db.pragma("user_version", { simple: true }) as number;
   if (version >= SCHEMA_VERSION) return;
-  db.exec(SCHEMA_SQL);
-  db.pragma(`user_version = ${SCHEMA_VERSION}`);
+  // one transaction: a failed data step leaves the file at its old version
+  db.transaction(() => {
+    db.exec(SCHEMA_SQL);
+    for (let v = version + 1; v <= SCHEMA_VERSION; v++) MIGRATIONS[v]?.(db);
+    db.pragma(`user_version = ${SCHEMA_VERSION}`);
+  })();
 }
 
 /**

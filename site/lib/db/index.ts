@@ -37,9 +37,9 @@ export type {
   ClientEntry,
   ConvoTurn,
   Lead,
-  LeadItem,
   LeadStatus,
   Quote,
   Reminder,
   Settings,
 } from "./store";
+export type { LeadItem } from "@/lib/types";
