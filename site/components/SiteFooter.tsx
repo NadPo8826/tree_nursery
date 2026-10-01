@@ -22,7 +22,7 @@ export async function SiteFooter() {
   const link = "block py-1 text-sm hover:text-ink-cream";
 
   return (
-    <footer className="grainy bg-soil-deep px-6 py-12 text-ink-cream-soft md:px-12">
+    <footer className="site-footer grainy bg-soil-deep px-6 py-12 text-ink-cream-soft md:px-12">
       <div className="mx-auto grid max-w-6xl gap-10 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}

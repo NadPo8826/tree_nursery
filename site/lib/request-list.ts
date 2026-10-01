@@ -113,3 +113,17 @@ export function reconcileList(
   }
   return changed ? next : list;
 }
+
+/** What a card's "+" does: open the list (already there), ask for a size first, or add. */
+export function cardAddAction(
+  item: { unique: boolean; options: unknown[] },
+  listed: boolean,
+): "open" | "choose" | "add" {
+  if (listed) return "open";
+  return !item.unique && item.options.length > 1 ? "choose" : "add";
+}
+
+/** Identifies one size+quantity choice, so an "added" confirmation never outlives a change. */
+export function selectionKey(optionId: string | null, qty: number): string {
+  return `${optionId ?? ""}:${qty}`;
+}

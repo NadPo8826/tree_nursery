@@ -9,7 +9,14 @@ export const MIGRATIONS: Record<number, (db: Db) => void> = {
     const rows = db.prepare("SELECT id, json FROM leads").all() as { id: string; json: string }[];
     const save = db.prepare("UPDATE leads SET json = ? WHERE id = ?");
     for (const row of rows) {
-      const lead = JSON.parse(row.json) as { items?: unknown[] };
+      let lead: { items?: unknown[] };
+      try {
+        lead = JSON.parse(row.json);
+      } catch {
+        // never let one damaged row keep the site from starting; it stays as it was
+        console.error(`schema v2: lead ${row.id} is not valid JSON — left unchanged`);
+        continue;
+      }
       const items = (Array.isArray(lead.items) ? lead.items : [])
         .map(upgradeLegacyLeadItem)
         .filter((i): i is LeadItem => i !== null);

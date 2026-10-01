@@ -106,3 +106,11 @@ describe("query", () => {
     expect(catalogHref("/catalog", { q: "", filters: [] })).toBe("/catalog");
   });
 });
+
+describe("sale filter", () => {
+  it("shows only items you can still buy, like the deals band", () => {
+    const soldPromo = makeItem({ slug: "gone", nameHe: "נגמר", availability: "sold", promo: { percent: 20 } });
+    const catalog = buildPublicCatalog([oak, soldPromo], cats, { showPrices: true }, today);
+    expect(filterItems(catalog.items, parseCatalogQuery({ f: "sale" })).map((i) => i.slug)).toEqual(["oak"]);
+  });
+});

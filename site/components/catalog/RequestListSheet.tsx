@@ -156,7 +156,7 @@ export function RequestListSheet({ whatsapp }: { whatsapp: string }) {
             {rows.length > 0 && (
               <a
                 href={whatsappLink(whatsapp, whatsappText)}
-                className="mx-auto mt-2 flex min-h-11 w-fit items-center text-sm font-bold text-leaf"
+                className="mx-auto mt-2 flex min-h-11 w-fit items-center text-sm font-bold text-leaf-deep"
               >
                 או שלחו את הרשימה בוואטסאפ
               </a>

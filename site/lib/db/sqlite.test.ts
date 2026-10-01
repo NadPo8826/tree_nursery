@@ -61,3 +61,21 @@ describe("schema v2", () => {
     ]);
   });
 });
+
+describe("schema v2 robustness", () => {
+  it("an unreadable lead row is left as is and never blocks startup", () => {
+    const dir = t.dir();
+    const v1 = new Database(path.join(dir, DB_FILE));
+    v1.exec(SCHEMA_SQL);
+    v1.pragma("user_version = 1");
+    const insert = v1.prepare("INSERT INTO leads (id, created_at, status, json) VALUES (?, ?, ?, ?)");
+    insert.run("bad", "2026-09-01T00:00:00Z", "new", "{not json");
+    insert.run("ok", "2026-09-02T00:00:00Z", "new", JSON.stringify({ id: "ok", items: [{ treeSlug: "a", treeName: "א", qtyRange: "" }] }));
+    v1.close();
+    const db = t.track(openDatabase(dir));
+    expect(db.pragma("user_version", { simple: true })).toBe(2);
+    const rows = db.prepare("SELECT id, json FROM leads ORDER BY id").all() as { id: string; json: string }[];
+    expect(rows[0]).toEqual({ id: "bad", json: "{not json" });
+    expect(JSON.parse(rows[1].json).items).toEqual([{ itemSlug: "a", itemName: "א", legacy: true }]);
+  });
+});

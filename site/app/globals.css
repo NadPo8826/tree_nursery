@@ -22,6 +22,7 @@
   --color-gold: #b07e2e;
   --color-gold-bright: #e8b85a;
   --color-leaf: #4f7a3d;
+  --color-leaf-deep: #3e6231; /* leaf as small text: 6.3:1 on cream (leaf itself is 4.49) */
 
   /* lines */
   --color-line-sand: #dccfa8;
@@ -120,6 +121,11 @@ html.a11y-lineheight body * {
   /* the add-to-list toast sits above a visible bottom bar */
   html.rfq-open .rfq-toast {
     bottom: 5.5rem;
+  }
+  /* the end of the footer (accessibility statement, ©) stays reachable
+     above the fixed bar and the lifted corner widgets */
+  html.rfq-open .site-footer {
+    padding-bottom: 9.5rem;
   }
 }
 html.a11y-noimg img {

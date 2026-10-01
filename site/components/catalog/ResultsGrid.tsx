@@ -30,7 +30,7 @@ export function ResultsGrid({
               {widerLabel ?? "ניקוי הסינון"}
             </Link>
           )}
-          <Link href="/visit?topic=question" className="flex min-h-11 items-center text-sm font-bold text-leaf">
+          <Link href="/visit?topic=question" className="flex min-h-11 items-center text-sm font-bold text-leaf-deep">
             שאלו אותנו ונמצא יחד
           </Link>
         </div>

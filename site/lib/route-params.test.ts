@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catalogMetadata, decodeParam } from "@/lib/route-params";
+import { catalogMetadata, decodeParam, isUndecodablePath } from "@/lib/route-params";
 
 describe("decodeParam", () => {
   it("decodes Hebrew slugs and rejects malformed escapes", () => {
@@ -15,5 +15,15 @@ describe("catalogMetadata", () => {
     expect(md.alternates?.canonical).toBe("/catalog");
     expect(JSON.stringify(md)).not.toContain("סוד");
     expect(catalogMetadata({ q: "", filters: [] }, "/catalog", { title: "קטלוג" }).robots).toBeUndefined();
+  });
+});
+
+describe("isUndecodablePath", () => {
+  it("flags paths whose decoded form still holds a % (Next would 500 decoding them again)", () => {
+    expect(isUndecodablePath("/tree/%25")).toBe(true);
+    expect(isUndecodablePath("/catalog/%25E0")).toBe(true);
+    expect(isUndecodablePath("/catalog/%E0%A4%A")).toBe(true);
+    expect(isUndecodablePath(`/catalog/${encodeURIComponent("עצי-זית")}`)).toBe(false);
+    expect(isUndecodablePath("/tree/kermes-oak")).toBe(false);
   });
 });

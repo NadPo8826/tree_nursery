@@ -21,3 +21,9 @@ describe("lookupListItems", () => {
     expect(lookupListItems(Array(60).fill("oak"), catalog)).toHaveLength(1);
   });
 });
+
+describe("lookupListItems input cap", () => {
+  it("looks only at the first 40 raw entries", () => {
+    expect(lookupListItems([...Array(40).fill(5), "oak"], catalog)).toEqual([]);
+  });
+});

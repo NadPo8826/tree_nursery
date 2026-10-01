@@ -19,3 +19,6 @@ export function catalogMetadata(query: CatalogQuery, canonical: string, base: Me
   if (!isFiltered(query)) return { ...base, alternates: { canonical } };
   return { ...base, robots: { index: false, follow: true }, alternates: { canonical } };
 }
+
+
+export { isUndecodablePath } from "@/lib/slugs";

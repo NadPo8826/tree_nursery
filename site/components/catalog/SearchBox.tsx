@@ -4,7 +4,7 @@ import type { CatalogQuery } from "@/lib/public-catalog";
 export function SearchBox({ action, query, className = "" }: { action: string; query: CatalogQuery; className?: string }) {
   return (
     <form role="search" method="get" action={action} className={className}>
-      <label className="flex h-12 items-center gap-1 rounded-full border-[1.5px] border-line-warm bg-card pe-4 ps-1 text-ink-muted focus-within:border-clay-deep">
+      <div className="flex h-12 items-center gap-1 rounded-full border-[1.5px] border-line-warm bg-card pe-4 ps-1 text-ink-muted focus-within:border-clay-deep">
         <button
           type="submit"
           aria-label="חיפוש"
@@ -15,17 +15,17 @@ export function SearchBox({ action, query, className = "" }: { action: string; q
             <path d="m20 20-3.5-3.5" />
           </svg>
         </button>
-        <span className="sr-only">חיפוש בקטלוג</span>
         <input
+          aria-label="חיפוש בקטלוג"
           type="search"
           name="q"
           defaultValue={query.q}
           maxLength={60}
           enterKeyHint="search"
           placeholder="חיפוש עץ או מוצר"
-          className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted"
+          className="h-full min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-muted"
         />
-      </label>
+      </div>
       {query.filters.length > 0 && <input type="hidden" name="f" value={query.filters.join(",")} />}
     </form>
   );

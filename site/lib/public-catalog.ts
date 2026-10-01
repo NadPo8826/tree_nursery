@@ -186,7 +186,8 @@ export function filterItems(items: PublicItem[], query: CatalogQuery): PublicIte
   const needle = fold(query.q);
   return items.filter(
     (i) =>
-      (!query.filters.includes("sale") || i.promo !== null) &&
+      // same rule as the deals band: a sale you can't buy isn't a sale
+      (!query.filters.includes("sale") || (i.promo !== null && i.availability === "available")) &&
       (!query.filters.includes("star") || i.starred) &&
       (!query.filters.includes("unique") || i.unique) &&
       (!needle ||

@@ -34,7 +34,7 @@ export default async function CatalogPage({ searchParams }: Props) {
   const results = filtered ? filterItems(catalog.items, query) : [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-28 pt-5 md:px-12 md:pt-10">
+    <div className="mx-auto max-w-6xl px-4 pb-16 pt-5 md:px-12 md:pt-10">
       <div className="md:flex md:items-end md:justify-between md:gap-10">
         <div>
           <h1 className="font-display text-[32px] leading-tight md:text-[44px]">קטלוג</h1>

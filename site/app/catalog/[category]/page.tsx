@@ -77,7 +77,7 @@ export default async function CategoryPage({ params, searchParams }: Props) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-28 pt-3 md:px-12 md:pt-8">
+    <div className="mx-auto max-w-6xl px-4 pb-16 pt-3 md:px-12 md:pt-8">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(itemListJsonLd) }} />
       <nav aria-label="פירורי לחם" className="flex items-center gap-1.5 text-[13px] text-ink-muted">
         <Link href="/catalog" className="flex min-h-11 items-center hover:text-ink">

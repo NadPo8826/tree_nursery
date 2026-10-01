@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { QuantityInput } from "@/components/QuantityInput";
 import { formatIls } from "@/lib/format";
+import { selectionKey } from "@/lib/request-list";
 import type { PublicItem } from "@/lib/public-catalog";
 import { whatsappLink } from "@/lib/site";
 import { OptionPicker } from "./OptionPicker";
@@ -20,9 +21,11 @@ export function ItemPurchase({ item, whatsapp }: { item: Purchasable; whatsapp: 
   const { add, open } = useRequestList();
   const [optionId, setOptionId] = useState(item.options[0]?.id ?? "");
   const [qty, setQty] = useState(1);
-  const [added, setAdded] = useState(false);
+  // the confirmation belongs to the exact size+quantity added; changing either re-arms the button
+  const [addedFor, setAddedFor] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const option = item.options.find((o) => o.id === optionId);
+  const added = addedFor === selectionKey(option?.id ?? null, qty);
   const available = item.availability === "available";
 
   // the bar is fixed on phones: lift the corner widgets above it
@@ -47,9 +50,9 @@ export function ItemPurchase({ item, whatsapp }: { item: Purchasable; whatsapp: 
   const onAdd = () => {
     if (added) return open();
     add({ slug: item.slug, optionId: option?.id ?? null, qty }, { nameHe: item.nameHe, unique: item.unique });
-    setAdded(true);
+    setAddedFor(selectionKey(option?.id ?? null, qty));
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setAdded(false), 3000);
+    timer.current = setTimeout(() => setAddedFor(null), 3000);
   };
 
   return (
@@ -96,7 +99,7 @@ export function ItemPurchase({ item, whatsapp }: { item: Purchasable; whatsapp: 
         <a
           href={question}
           aria-label="שאלה בוואטסאפ"
-          className={`grid h-[52px] shrink-0 place-items-center rounded-full border-[1.5px] border-leaf text-leaf hover:bg-leaf hover:text-white ${
+          className={`grid h-[52px] shrink-0 place-items-center rounded-full border-[1.5px] border-leaf text-leaf-deep hover:bg-leaf hover:text-white ${
             available ? "w-[52px]" : "flex-1 px-6 font-bold md:flex-none"
           }`}
         >

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addEntry, migrateLegacyList, parseList, reconcileList, removeEntry, setEntryQty } from "@/lib/request-list";
+import {
+  addEntry,
+  cardAddAction,
+  migrateLegacyList,
+  parseList,
+  reconcileList,
+  removeEntry,
+  selectionKey,
+  setEntryQty,
+} from "@/lib/request-list";
 
 describe("parseList", () => {
   it("keeps only well-formed entries, clamps qty, caps at 40", () => {
@@ -65,5 +74,25 @@ describe("reconcileList", () => {
   it("returns the same list object when nothing changes", () => {
     const list = [{ slug: "oak", optionId: "s", qty: 2 }];
     expect(reconcileList(list, [view("oak", ["s"])])).toBe(list);
+  });
+});
+
+describe("cardAddAction", () => {
+  const one = [{ id: "main" }];
+  const two = [{ id: "s" }, { id: "l" }];
+  it("listed items open the list; several sizes ask first; otherwise add", () => {
+    expect(cardAddAction({ unique: false, options: two }, true)).toBe("open");
+    expect(cardAddAction({ unique: false, options: two }, false)).toBe("choose");
+    expect(cardAddAction({ unique: false, options: one }, false)).toBe("add");
+    expect(cardAddAction({ unique: true, options: two }, false)).toBe("add");
+  });
+});
+
+describe("addedFor", () => {
+  it("the 'added' confirmation belongs to the exact size and quantity that were added", () => {
+    const key = selectionKey("s", 2);
+    expect(selectionKey("s", 2)).toBe(key);
+    expect(selectionKey("l", 2)).not.toBe(key);
+    expect(selectionKey("s", 3)).not.toBe(key);
   });
 });

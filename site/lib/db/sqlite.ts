@@ -17,12 +17,16 @@ export interface OpenOptions {
 export function applySchema(db: Db): void {
   const version = db.pragma("user_version", { simple: true }) as number;
   if (version >= SCHEMA_VERSION) return;
-  // one transaction: a failed data step leaves the file at its old version
+  // one IMMEDIATE transaction (write lock up front): a failed data step leaves
+  // the file at its old version, and a second process opening at the same
+  // moment re-reads the version inside the lock instead of migrating twice
   db.transaction(() => {
+    const current = db.pragma("user_version", { simple: true }) as number;
+    if (current >= SCHEMA_VERSION) return;
     db.exec(SCHEMA_SQL);
-    for (let v = version + 1; v <= SCHEMA_VERSION; v++) MIGRATIONS[v]?.(db);
+    for (let v = current + 1; v <= SCHEMA_VERSION; v++) MIGRATIONS[v]?.(db);
     db.pragma(`user_version = ${SCHEMA_VERSION}`);
-  })();
+  }).immediate();
 }
 
 /**

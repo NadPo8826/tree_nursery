@@ -85,7 +85,7 @@ function ItemPage({
   const badge = "rounded-[10px] px-2.5 py-0.5 text-xs font-bold";
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-36 pt-1 md:px-12 md:pb-16 md:pt-6">
+    <div className="mx-auto max-w-6xl px-4 pb-14 pt-1 md:px-12 md:pb-16 md:pt-6">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(itemJsonLd(item, base)) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumbJsonLd(trail, base)) }} />
       <nav aria-label="פירורי לחם" className="flex items-center gap-1.5 text-[13px] text-ink-muted">

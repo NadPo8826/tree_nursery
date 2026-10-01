@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cardAddAction } from "@/lib/request-list";
 import { OptionSheet, type AddableItem } from "./OptionSheet";
 import { useRequestList } from "./RequestListProvider";
 
@@ -15,10 +16,10 @@ export function AddButton({ item, className = "" }: { item: AddableItem; classNa
   if (item.availability !== "available") return null;
 
   const listed = entries.some((e) => e.slug === item.slug);
-  const needsChoice = !item.unique && item.options.length > 1;
+  const action = cardAddAction(item, listed);
   const onClick = () => {
-    if (listed) open();
-    else if (needsChoice) setChoosing(true);
+    if (action === "open") open();
+    else if (action === "choose") setChoosing(true);
     else add({ slug: item.slug, optionId: item.options[0]?.id ?? null, qty: 1 }, { nameHe: item.nameHe, unique: item.unique });
   };
 
@@ -34,7 +35,7 @@ export function AddButton({ item, className = "" }: { item: AddableItem; classNa
       >
         <span aria-hidden>{listed ? "✓" : "+"}</span>
       </button>
-      {needsChoice && choosing && <OptionSheet item={item} open onClose={() => setChoosing(false)} />}
+      {choosing && <OptionSheet item={item} open onClose={() => setChoosing(false)} />}
     </>
   );
 }

@@ -17,7 +17,7 @@ const MAX_SLUGS = 40;
 /** Resolves the slugs a browser holds; unknown and hidden ones simply drop out. */
 export function lookupListItems(slugs: unknown, catalog: PublicCatalog): ListItemView[] {
   if (!Array.isArray(slugs)) return [];
-  const wanted = [...new Set(slugs.filter((s): s is string => typeof s === "string"))].slice(0, MAX_SLUGS);
+  const wanted = [...new Set(slugs.slice(0, MAX_SLUGS).filter((s): s is string => typeof s === "string"))];
   const bySlug = new Map(catalog.items.map((i) => [i.slug, i]));
   return wanted.flatMap((slug) => {
     const item = bySlug.get(slug);

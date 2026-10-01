@@ -97,7 +97,7 @@ export function RequestListProvider({ children, whatsapp }: { children: ReactNod
         {toast && (
           <div
             key={toast.id}
-            className="pointer-events-auto flex items-center justify-between gap-3 rounded-full border-[1.5px] border-leaf bg-[#F1EFDC] py-2 pe-2 ps-5 text-sm text-[#3E6231] shadow-2xl shadow-soil/30"
+            className="pointer-events-auto flex items-center justify-between gap-3 rounded-full border-[1.5px] border-leaf bg-[#F1EFDC] py-2 pe-2 ps-5 text-sm text-leaf-deep shadow-2xl shadow-soil/30"
           >
             <span className="min-w-0 truncate font-semibold">{toast.text}</span>
             {toast.openList ? (

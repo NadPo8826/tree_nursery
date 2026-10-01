@@ -7,10 +7,9 @@ import { RequestListProvider } from "@/components/catalog/RequestListProvider";
 import { ChatWidget } from "@/components/ChatWidget";
 import { AccessibilityWidget } from "@/components/AccessibilityWidget";
 import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
-import { site } from "@/lib/site";
 import { repo } from "@/lib/db";
 import { getPublicCatalog } from "@/lib/catalog-data";
-import { safeJsonLd } from "@/lib/seo";
+import { safeJsonLd, siteMetadata } from "@/lib/seo";
 
 const frank = Frank_Ruhl_Libre({
   variable: "--font-frank",
@@ -23,13 +22,7 @@ const heebo = Heebo({
   subsets: ["hebrew", "latin"],
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: `${site.name} — עצים בוגרים`,
-    template: `%s · ${site.name}`,
-  },
-  description: site.tagline,
-};
+export const metadata: Metadata = siteMetadata();
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [settings, catalog] = await Promise.all([repo.getSettings(), getPublicCatalog()]);
