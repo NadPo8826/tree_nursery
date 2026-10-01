@@ -161,3 +161,8 @@ export function promoPreview(item: Pick<CatalogItem, "options">, percent: number
     return `${label}: ${formatIls(price)} במקום ${formatIls(o.price)}`;
   });
 }
+
+/** What the editor's save action reports back (empty = nothing to show). */
+export interface ItemSaveState {
+  errors: string[];
+}

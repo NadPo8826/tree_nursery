@@ -7,7 +7,9 @@ import { requireAdmin } from "@/lib/admin-guard";
 import { publishCatalogChange } from "@/lib/catalog-publish";
 import { israelToday } from "@/lib/catalog";
 import { toCategorySlug, validateCategory, validateItem } from "@/lib/catalog-validate";
-import { CategoryInUseError } from "@/lib/db/items";
+import { CategoryInUseError, ItemConflictError, NotFoundError } from "@/lib/db/items";
+import { parseItemForm, suggestItemSlug, type ItemSaveState } from "@/lib/admin-catalog";
+import { MAX_IMAGE_BYTES, saveImage } from "@/lib/uploads";
 import type { Availability, ItemKind } from "@/lib/types";
 
 /** Catalog admin actions. Every action checks the session first. */
@@ -141,4 +143,63 @@ export async function setPromoAction(formData: FormData): Promise<void> {
   await repo.setItemPromo(item!.slug, result.value.promo);
   changed();
   backTo("promos", "promo-saved");
+}
+
+const CONFLICT = "השתנה בינתיים במקום אחר — טענו את הדף מחדש (השינויים שלכם כאן לא נשמרו)";
+
+/** The item editor's save: validate, insert or rev-checked update, publish, back to the editor. */
+export async function saveItemAction(_prev: ItemSaveState, formData: FormData): Promise<ItemSaveState> {
+  await requireAdmin();
+  const draft = parseItemForm(formData);
+  const isNew = draft.rev === 0;
+  const [items, categories] = await Promise.all([repo.getItems(), repo.getCategories()]);
+  const taken = new Set(items.map((i) => i.slug));
+  if (isNew) {
+    if (!draft.slug) draft.slug = suggestItemSlug(draft.nameHe, draft.speciesLatin, taken);
+    else if (taken.has(draft.slug)) return { errors: ["הכתובת (slug) כבר בשימוש — בחרו אחרת או השאירו ריק"] };
+  }
+  const category = categories.find((c) => c.slug === draft.categorySlug);
+  if (!category) return { errors: ["בחרו קטגוריה"] };
+  if (category.kind !== draft.kind) {
+    return { errors: [`הקטגוריה „${category.nameHe}” היא של ${category.kind === "tree" ? "עצים" : "מוצרים"}`] };
+  }
+  const result = validateItem(draft, israelToday());
+  if (!result.ok) return { errors: result.errors };
+  let slug: string;
+  try {
+    if (isNew) {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { rev: _rev, ...fresh } = result.value;
+      slug = (await repo.insertItem(fresh)).slug;
+    } else {
+      slug = (await repo.updateItem({ ...result.value, rev: draft.rev })).slug;
+    }
+  } catch (e) {
+    if (e instanceof ItemConflictError) return { errors: [CONFLICT] };
+    if (e instanceof NotFoundError) return { errors: ["הפריט נמחק בינתיים"] };
+    throw e;
+  }
+  changed();
+  redirect(`/admin/catalog/${slug}?saved=1`);
+}
+
+/** Photo upload from the editor — the URL joins the item when the editor saves. */
+export async function uploadItemPhotoAction(formData: FormData): Promise<{ url?: string; error?: string }> {
+  await requireAdmin();
+  const file = formData.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "לא נבחרה תמונה" };
+  if (file.size > MAX_IMAGE_BYTES) return { error: "התמונה גדולה מדי (עד 5MB)" };
+  const url = await saveImage(Buffer.from(await file.arrayBuffer()), String(formData.get("label") ?? "item"));
+  return url ? { url } : { error: "הקובץ לא נראה כמו תמונה (JPG / PNG / WebP)" };
+}
+
+/** Delete an item (the form's confirm step sets confirm=yes). */
+export async function deleteItemAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  if (formData.get("confirm") !== "yes") return;
+  const slug = String(formData.get("slug") ?? "");
+  if (!(await repo.getItem(slug))) return;
+  await repo.deleteItem(slug);
+  changed();
+  redirect("/admin/catalog?msg=deleted");
 }
