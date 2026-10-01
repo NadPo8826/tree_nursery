@@ -203,7 +203,7 @@ export function LeadForm({
       {error && <p className="text-sm text-red-700">{error}</p>}
       <button
         disabled={state === "sending"}
-        className="min-h-11 w-full rounded-full bg-clay px-6 py-2.5 font-semibold text-white shadow-lg shadow-clay/30 transition-transform hover:-translate-y-0.5 disabled:opacity-60"
+        className="min-h-11 w-full rounded-full bg-clay-deep px-6 py-2.5 font-semibold text-white shadow-lg shadow-clay/30 transition-transform hover:-translate-y-0.5 disabled:opacity-60"
       >
         {state === "sending" ? "שולח…" : submitLabel}
       </button>

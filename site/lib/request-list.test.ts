@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addEntry, migrateLegacyList, parseList, removeEntry, setEntryQty } from "@/lib/request-list";
+import { addEntry, migrateLegacyList, parseList, reconcileList, removeEntry, setEntryQty } from "@/lib/request-list";
 
 describe("parseList", () => {
   it("keeps only well-formed entries, clamps qty, caps at 40", () => {
@@ -45,5 +45,25 @@ describe("list edits", () => {
     expect(setEntryQty(base, "oak", "s", 0)).toEqual([{ slug: "oak", optionId: "s", qty: 1 }]);
     expect(removeEntry(base, "oak", "s")).toEqual([]);
     expect(removeEntry(base, "oak", "l")).toEqual(base);
+  });
+});
+
+describe("reconcileList", () => {
+  const view = (slug: string, optionIds: string[]) => ({ slug, options: optionIds.map((id) => ({ id })) });
+  it("drops items that are gone or lost their size, and gives old entries the first size", () => {
+    const list = [
+      { slug: "oak", optionId: "s", qty: 2 },
+      { slug: "gone", optionId: null, qty: 1 },
+      { slug: "pine", optionId: "old", qty: 1 },
+      { slug: "olive", optionId: null, qty: 1 },
+    ];
+    expect(reconcileList(list, [view("oak", ["s", "l"]), view("pine", ["a"]), view("olive", ["main", "big"])])).toEqual([
+      { slug: "oak", optionId: "s", qty: 2 },
+      { slug: "olive", optionId: "main", qty: 1 },
+    ]);
+  });
+  it("returns the same list object when nothing changes", () => {
+    const list = [{ slug: "oak", optionId: "s", qty: 2 }];
+    expect(reconcileList(list, [view("oak", ["s"])])).toBe(list);
   });
 });

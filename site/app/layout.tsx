@@ -3,6 +3,7 @@ import { Frank_Ruhl_Libre, Heebo } from "next/font/google";
 import "./globals.css";
 import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
+import { RequestListProvider } from "@/components/catalog/RequestListProvider";
 import { ChatWidget } from "@/components/ChatWidget";
 import { AccessibilityWidget } from "@/components/AccessibilityWidget";
 import { AnalyticsBeacon } from "@/components/AnalyticsBeacon";
@@ -60,9 +61,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
         />
-        <SiteNav hasSales={hasSales} />
-        <main className="flex-1">{children}</main>
-        <SiteFooter />
+        <RequestListProvider whatsapp={settings.whatsapp}>
+          <SiteNav hasSales={hasSales} />
+          <main className="flex-1">{children}</main>
+          <SiteFooter />
+        </RequestListProvider>
         <ChatWidget />
         <AccessibilityWidget />
         <AnalyticsBeacon />

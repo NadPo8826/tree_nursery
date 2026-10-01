@@ -82,3 +82,34 @@ export function setEntryQty(
 export function removeEntry(list: ListEntry[], slug: string, optionId: string | null): ListEntry[] {
   return list.filter((e) => !same(e, slug, optionId));
 }
+
+/**
+ * Brings a stored list in line with the current catalog: items that are
+ * gone (hidden/deleted) or whose size no longer exists drop out; entries
+ * without a size (from rfq-v2) take the item's first size. Returns the
+ * same array when nothing changed, so callers can skip a write.
+ */
+export function reconcileList(
+  list: ListEntry[],
+  views: { slug: string; options: { id: string }[] }[],
+): ListEntry[] {
+  const bySlug = new Map(views.map((v) => [v.slug, v]));
+  let changed = false;
+  let next: ListEntry[] = [];
+  for (const entry of list) {
+    const view = bySlug.get(entry.slug);
+    const optionId =
+      entry.optionId === null
+        ? (view?.options[0]?.id ?? null)
+        : view?.options.some((o) => o.id === entry.optionId)
+          ? entry.optionId
+          : undefined;
+    if (!view || optionId === undefined) {
+      changed = true;
+      continue;
+    }
+    if (optionId !== entry.optionId) changed = true;
+    next = addEntry(next, { ...entry, optionId });
+  }
+  return changed ? next : list;
+}

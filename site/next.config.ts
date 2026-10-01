@@ -74,6 +74,15 @@ const nextConfig: NextConfig = {
   // default — phone photos are bigger. Matches MAX_IMAGE_BYTES (5 MB) plus
   // multipart overhead.
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
+  // Catalog photos: legacy /uploads (public/) and /media (DATA_DIR, lib/uploads).
+  // Exact paths, no query strings — nothing else can be pushed through the optimizer.
+  images: {
+    localPatterns: [
+      { pathname: "/uploads/**", search: "" },
+      { pathname: "/media/**", search: "" },
+    ],
+    qualities: [75],
+  },
   redirects: async () => oldSiteRedirects,
   headers: async () => [
     { source: "/:path*", headers: securityHeaders },

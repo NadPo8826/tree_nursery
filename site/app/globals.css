@@ -12,7 +12,7 @@
   /* ink */
   --color-ink: #2b241a;
   --color-ink-soft: #55594a;
-  --color-ink-muted: #86755a;
+  --color-ink-muted: #6e5f45; /* AA: 5.6:1 on cream, 5.0:1 on sand */
   --color-ink-cream: #f0ebd9;
   --color-ink-cream-soft: #c0b69c;
 
@@ -116,6 +116,10 @@ html.a11y-lineheight body * {
   html.rfq-panel-open .a11y-launcher,
   html.rfq-panel-open .chat-launcher {
     display: none;
+  }
+  /* the add-to-list toast sits above a visible bottom bar */
+  html.rfq-open .rfq-toast {
+    bottom: 5.5rem;
   }
 }
 html.a11y-noimg img {

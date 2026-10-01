@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { site } from "@/lib/site";
+import { RequestListButton } from "@/components/catalog/RequestListButton";
 
 const links = [
   { href: "/about", label: "הסיפור" },
@@ -18,7 +19,10 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
   const overHero = pathname === "/"; // homepage: nav floats over the dark hero
   const [scrolled, setScrolled] = useState(false);
   const [hasLogo, setHasLogo] = useState(true);
-  const [menuOpen, setMenuOpen] = useState(false);
+  // the drawer belongs to the page it was opened on, so navigating closes it
+  const [menuPath, setMenuPath] = useState<string | null>(null);
+  const menuOpen = menuPath === pathname;
+  const setMenuOpen = (open: boolean) => setMenuPath(open ? pathname : null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 60);
@@ -27,8 +31,7 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // navigating closes the drawer; also lock body scroll while it's open
-  useEffect(() => setMenuOpen(false), [pathname]);
+  // lock body scroll while the drawer is open
   useEffect(() => {
     document.body.style.overflow = menuOpen ? "hidden" : "";
     return () => {
@@ -111,9 +114,12 @@ export function SiteNav({ hasSales = false }: { hasSales?: boolean }) {
         </Link>
       </nav>
 
+      <div className="ms-auto lg:ms-0">
+        <RequestListButton />
+      </div>
       <Link
         href="/visit"
-        className="ms-auto shrink-0 whitespace-nowrap rounded-full bg-clay px-4 py-1.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5 lg:ms-0"
+        className="shrink-0 whitespace-nowrap rounded-full bg-clay-deep px-4 py-1.5 text-sm font-semibold text-white transition-transform hover:-translate-y-0.5"
       >
         צרו קשר
       </Link>
