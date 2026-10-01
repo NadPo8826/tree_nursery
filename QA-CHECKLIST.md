@@ -122,3 +122,23 @@ Do these on your phone first, then on a computer. Use a test item, or change som
 - [ ] **Categories tab.** Write an intro for each category (it appears at the top of the category page). Move a category with ▲▼: the catalog shelves follow.
 - [ ] **Promos tab.** Change a promo's percent or end date, remove one, and add a new one from the list.
 - [ ] **Delete.** Deleting an item or an empty category asks "למחוק סופית?" first.
+
+## Catalog v2 · phase 5 — the bot and the site chat on the new catalog (2026-10-01)
+
+**Telegram** (each change comes as a preview with ✅ / ✖ — try ✖ too):
+
+- [ ] Ask "מה במבצע עכשיו?". You get the running promos and the ★ items.
+- [ ] "תוריד את האלון ל־3,500". The preview shows the old and new price of that size; ✅ updates the site.
+- [ ] "מבצע 15% על הכליל עד סוף החודש". The preview lists each size's new price ("₪… במקום ₪…") and the end date; ✅ updates the site.
+- [ ] "תסמן את הזית בכוכב". After ✅ it appears in "מבצעים חמים".
+- [ ] Ask about a name that fits two items (for example "אלון"). The bot asks which one instead of guessing.
+- [ ] Send a photo and say "זו תמונה חדשה לכליל". The approval arrives with the photo itself.
+- [ ] "תוסיף מוצר: ערכת טפטוף בקטגוריית השקיה, קטנה 180, גדולה 290". The preview shows every field.
+  - This needs a "מוצרים" category from phase 4.
+- [ ] **Stale approval:** ask for a change but don't approve. Edit the same item in admin, then tap ✅. The bot says "השתנה בינתיים — בקש שוב", and nothing changes.
+
+**Site chat** (send from your own browser):
+
+- [ ] Ask about olive trees. The answer names real items with their real prices or "החל מ־", and any running promo.
+- [ ] Ask for something that isn't in the catalog. It says so and suggests something that is, without inventing.
+- [ ] Ask the chat to "make a discount". It can't change anything.
