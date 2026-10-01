@@ -202,6 +202,7 @@ export function createSyncStore(db: Db): SyncStore {
     upsertCategory: (category) => items.upsertCategory(category),
     deleteCategory: (slug) => items.deleteCategory(slug),
     reorderCategories: (slugs) => items.reorderCategories(slugs),
+    renameCategory: (from, to) => items.renameCategory(from, to),
 
     getLeads: () => parse<Lead>(leadsAll.all()),
     addLead: (lead) => void leadInsert.run(lead.id, lead.createdAt, lead.status, JSON.stringify(lead)),

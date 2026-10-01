@@ -157,6 +157,8 @@ export interface ItemRepo {
   upsertCategory(category: Category): void;
   deleteCategory(slug: string): void;
   reorderCategories(slugs: string[]): void;
+  /** New URL segment for a category; its items follow (FK ON UPDATE CASCADE). */
+  renameCategory(from: string, to: string): void;
 }
 
 export function createItemRepo(db: Db): ItemRepo {
@@ -199,6 +201,7 @@ export function createItemRepo(db: Db): ItemRepo {
        sort = excluded.sort, system = excluded.system`,
   );
   const deleteCategoryRow = db.prepare("DELETE FROM categories WHERE slug = ?");
+  const renameCategoryRow = db.prepare("UPDATE categories SET slug = ? WHERE slug = ?");
   const setCategorySort = db.prepare("UPDATE categories SET sort = ? WHERE slug = ?");
 
   const getItem = (slug: string): CatalogItem | undefined => {
@@ -284,6 +287,10 @@ export function createItemRepo(db: Db): ItemRepo {
     }),
     reorderCategories: db.transaction((slugs: string[]) => {
       slugs.forEach((slug, i) => setCategorySort.run(i, slug));
+    }),
+    renameCategory: db.transaction((from: string, to: string) => {
+      // a taken target slug fails on the primary key; items follow by cascade
+      if (renameCategoryRow.run(to, from).changes === 0) throw new NotFoundError(`category ${from}`);
     }),
   };
 }

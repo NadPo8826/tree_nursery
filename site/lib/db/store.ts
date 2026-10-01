@@ -237,6 +237,7 @@ export interface Repo {
   /** Refuses a category that still has items (CategoryInUseError). */
   deleteCategory(slug: string): Promise<void>;
   reorderCategories(slugs: string[]): Promise<void>;
+  renameCategory(from: string, to: string): Promise<void>;
 
   getLeads(): Promise<Lead[]>;
   addLead(lead: Lead): Promise<void>;

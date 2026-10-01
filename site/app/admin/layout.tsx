@@ -20,7 +20,7 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
           <>
             <nav className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-cream-soft">
               <Link href="/admin" className="hover:text-ink-cream">ראשי</Link>
-              <Link href="/admin/trees" className="hover:text-ink-cream">קטלוג</Link>
+              <Link href="/admin/catalog" className="hover:text-ink-cream">קטלוג</Link>
               <Link href="/admin/leads" className="hover:text-ink-cream">פניות</Link>
               <Link href="/admin/media" className="hover:text-ink-cream">מדיה</Link>
               <Link href="/admin/quotes" className="hover:text-ink-cream">המלצות</Link>

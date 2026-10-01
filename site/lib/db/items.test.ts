@@ -95,3 +95,17 @@ describe("categories", () => {
     expect(repo.getCategory("השקיה")).toBeUndefined();
   });
 });
+
+describe("renameCategory", () => {
+  it("changes the slug and carries its items along; refuses a taken slug", () => {
+    const { repo } = setup();
+    repo.insertItem(draft);
+    repo.upsertCategory(makeCategory({ slug: "השקיה", nameHe: "השקיה", kind: "product", sort: 5 }));
+    repo.renameCategory("צל-ונוי", "עצי-צל");
+    expect(repo.getCategory("צל-ונוי")).toBeUndefined();
+    expect(repo.getCategory("עצי-צל")).toMatchObject({ nameHe: "צל ונוי", sort: 1 });
+    expect(repo.getItem(draft.slug)?.categorySlug).toBe("עצי-צל");
+    expect(() => repo.renameCategory("עצי-צל", "השקיה")).toThrow();
+    expect(() => repo.renameCategory("אין", "חדש")).toThrow(NotFoundError);
+  });
+});
